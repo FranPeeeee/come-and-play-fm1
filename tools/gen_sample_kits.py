@@ -81,6 +81,10 @@ KITS = [
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
         "ohat": "hhopen.wav", "tom": "tom.wav", "shaker": "perc1.wav", "cowbell": "perc2.wav",
     }),
+    ("FRAN P 8", "DIGITAL", 27, "fran_p_8", {
+        "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
+        "ohat": "hhopen.wav", "tom": "tom.wav", "conga": "perc1.wav", "clave": "perc2.wav",
+    }),
 ]
 
 

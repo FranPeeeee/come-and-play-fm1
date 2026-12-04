@@ -8,7 +8,7 @@ First public release.
 
 - A generative drum machine: six instruments, six styles, complexity, wildness, variation, fills, RANDOM and
   SUPER RANDOM with undo.
-- 32 synthesised kits (SLOOP's engine) and 7 sample kits (FRAN P 1 to 7).
+- 32 synthesised kits (SLOOP's engine) and 8 sample kits (FRAN P 1 to 8).
 - Per instrument: level, tune, decay, filter, drive, sound, speed and three sends; four LFOs; three automation lanes.
 - 16 snapshots changed on the bar line, a library of 24 named saves.
 - Live: filter, TIGHT, CRUSH, TAPE stop, ROLL keys, THROW key, ARP fill and break.
