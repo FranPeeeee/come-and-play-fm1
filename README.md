@@ -15,7 +15,7 @@ knobs and keys rather than programming steps.
 - **Sounds:** 32 synthesised kits (the drum engine of SLOOP) and 7 sample kits (FRAN P 1 to 7). Per instrument:
   level, tune, decay, filter, drive, sound variant, speed (÷2, ×1, ×2), chorus, delay and reverb sends.
 - **Four LFOs** and three automation lanes recorded from the knobs.
-- **16 snapshots** (changed on the bar line) and a library of 24 named saves.
+- **16 snapshots** (changed on the bar line) and a library of 24 named projects, each with its 16 snapshots.
 - **Live:** a low-pass filter, TIGHT and CRUSH on the HOME knobs; ROLL (1/4 to 1/32) on the last four white keys;
   TAPE stop on the last D#; THROW (delay and reverb) on the last F#; ARP gives a fill (tap) or a break (hold).
 - **Top encoders:** PRESETS picks the kit, ALGORITHM the style, SELECT how wild it plays.
