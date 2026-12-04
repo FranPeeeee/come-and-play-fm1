@@ -57,7 +57,7 @@ static const uint8_t LANE_LINE[NLANE] = {
 #define NSTEP 16u
 #define NAUTO 3u                            /* knob movements recorded at once */
 #define NLFO  4u                            /* and four waves that move a setting on their own */
-#define NLDEST 10u                          /* what a wave is allowed to reach */
+#define NLDEST 4u                           /* what a wave may reach on an instrument */
 #define NLRATE 10u                          /* and how long one of its cycles lasts */
 #define NPOLE 6u
 static const uint8_t PERC_LANE[NPOLE] = {LN_SHAKER, LN_COWBELL, LN_SHAKER, LN_CLAVE, LN_RIM, LN_RIM};
@@ -717,28 +717,24 @@ static const uint16_t LRATE_P[NLRATE] = {384, 192, 96, 48, 24, 12, 8, 6, 4, 3}; 
 static const char *const LRATE_NAME[NLRATE] =
     {"4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char *const LWAVE_NAME[5] = {"SINE", "TRI", "SAW", "SQR", "S+H"};
-static const char *const LDEST_NAME[NLDEST] =
-    {"LVL", "TUNE", "DCY", "FLT", "DRV", "CHO", "DLY", "REV", "NOTE", "VAR"};
+static const char *const LDEST_NAME[NLDEST] = {"LVL", "TUNE", "DCY", "FLT"};
 static const char LINE_INI[NLINE] = {'K', 'S', 'C', 'H', 'T', 'P'};
 
 static uint8_t *ldest_arr(uint32_t d)
 {
     switch (d) {
-    case 0: return set.lvl;  case 1: return set.tune; case 2: return set.dcy;  case 3: return set.flt;
-    case 4: return set.sd;   case 5: return set.sc;   case 6: return set.sl;   case 7: return set.sr;
-    case 8: return set.notes; default: return set.var;
+    case 0: return set.lvl;  case 1: return set.tune; case 2: return set.dcy;  default: return set.flt;
     }
 }
 /* the offset a destination sits at, and how far a setting of that kind may travel */
 /* The seventh destination line is the machine itself rather than an instrument, so a wave can work
  * on complexity or on the feel. Its list of settings is its own, hence the two tables. */
-#define NHDEST 6u
-static const char *const LHOME_NAME[NHDEST] = {"CPX", "FEEL", "DYN", "FILL", "WILD", "AUTO"};
+#define NHDEST 4u
+static const char *const LHOME_NAME[NHDEST] = {"CPX", "FILT", "TIGHT", "CRUSH"};
 static uint8_t *lhome_arr(uint32_t d)
 {
     switch (d) {
-    case 0: return &set.comp; case 1: return &set.feel;  case 2: return &set.dyn;
-    case 3: return &set.fill; case 4: return &set.wild;  default: return &set.autoroll;
+    case 0: return &set.comp; case 1: return &set.pflt; case 2: return &set.ptight; default: return &perf[PF_CRUSH];
     }
 }
 static uint32_t ldest_n(uint32_t dl) { return dl >= NLINE ? NHDEST : NLDEST; }
@@ -752,8 +748,8 @@ static const char *ldest_name(uint32_t d, uint32_t dl)
 }
 static int32_t ldest_hi(uint32_t d, uint32_t line)
 {
-    if (line >= NLINE) return 126;
-    return d == 8u ? (int32_t)MAX_NOTES[line] + 1 : d == 9u ? 3 : d == 1u || d == 3u ? 127 : 126;
+    if (line >= NLINE) return d == 0u ? 126 : d == 1u ? 9 : 3;    /* CPX; FILTER 0..9; TIGHT, CRUSH 0..3 */
+    return d == 1u || d == 3u ? 127 : 126;
 }
 /* is this byte the destination of a wave? the screen marks it, and your hand moves its centre */
 static uint32_t lfo_on(const uint8_t *c)
@@ -885,7 +881,11 @@ static void beat_original(void)                    /* the style as it writes its
     p = near_pole();
     set.style = (uint16_t)p;
     set.comp = 0; set.wild = 0; set.feel = REF_FEEL[p];
+    sr_put(&set.pflt, 9, 1); sr_put(&set.ptight, 0, 1);         /* HOME: filter and tight off, */
+    perf[PF_CRUSH] = 0; perf[PF_TAPE] = 0;                      /* crush and tape off, */
+    sr_put(&set.dyn, 70, 1); sr_put(&set.fill, 64, 1); set.autoroll = 0;   /* DYN 5, FILL 4, AUTO off */
     for (i = 0; i < NLINE; i++) {
+        sr_put(&set.tune[i], NEUTRAL, 1); sr_put(&set.dcy[i], NEUTRAL, 1); sr_put(&set.flt[i], NEUTRAL, 1);
         set.notes[i] = 0;                               /* AUTO: the count the style asks for */
         set.lvl[i] = REF_LEVEL[p][i];
         set.var[i] = 0;
@@ -896,7 +896,7 @@ static void beat_original(void)                    /* the style as it writes its
     }
 }
 /* SEQ held: the plugin's RESET BEAT - the style as written, and nothing played in by hand on top.
- * The line effects and speeds go back to none and x1; the waves, the kit and the tone stay. */
+ * Everything on the lines goes back (tone, effects, speed), HOME too; the waves and the kit stay. */
 static void beat_reset(void)
 {
     beat_original();
@@ -1381,7 +1381,7 @@ static void lfo_strip(uint32_t l, int32_t y)
     int32_t x, mid = LFOH / 2, amp = LFOH / 2 - 3, prev = 0;
     uint32_t per = LRATE_P[set.lf[l].rate % NLRATE]   /* already in clock ticks */, inc, ph, cyc, last;
     uint32_t lc = LFO_COL[l % NLFO];                  /* off: its own colour, faint */
-    uint16_t c = set.lf[l].dd < NLDEST ? (uint16_t)lc
+    uint16_t c = set.lf[l].dd < ldest_n(set.lf[l].dl) ? (uint16_t)lc
                : (uint16_t)((lc >> 11 & 31u) / 4u << 11 | (lc >> 5 & 63u) / 4u << 5 | (lc & 31u) / 4u);
     cv_begin(240, LFOH, bg());
     cv_rect(0, mid, 240, 1, RGB(30, 34, 30));
@@ -2018,7 +2018,7 @@ static void app_main(void)
                 uint32_t w = KEYLANE[k], ln = KEY_LINE[w] < NLINE ? KEY_LINE[w] : NLINE;
                 uint32_t lw = (lfo_pg * 2u + knob_row()) % NLFO;
                 set.lf[lw].dl = (uint8_t)ln;                   /* HOME is the one past the six */
-                if (set.lf[lw].dd < NLDEST)
+                if (set.lf[lw].dd < ldest_n(ln))
                     set.lf[lw].base = *ldest_cell(set.lf[lw].dd, ln);
                 dirty = 1; t_change = fm1_ms;
             } else if (page == PG_HOME && KEYLANE[k] >= NLANE - 4u && KEYLANE[k] < NLANE) {
@@ -2216,7 +2216,7 @@ static void app_main(void)
             {   /* a wave that is being pointed somewhere else gives its setting back first */
                 uint32_t w;
                 for (w = 0; w < NLFO; w++)
-                    if (c == &set.lf[w].dd && set.lf[w].dd < NLDEST)
+                    if (c == &set.lf[w].dd && set.lf[w].dd < ldest_n(set.lf[w].dl))
                         *ldest_cell(set.lf[w].dd, set.lf[w].dl) = set.lf[w].base;
             }
             if (lfo_on(c)) {                    /* a wave owns this setting: your hand moves its centre */
