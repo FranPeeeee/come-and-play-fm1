@@ -86,7 +86,7 @@ static const char *const SND_NAME[NLINE][NSND] = {
 
 /* ---- everything the machine remembers. The audio ISR reads it as it stands; the fields are bytes,
  * so a knob turned mid-block changes a value, it never splits one. */
-#define SET_VER 15u          /* bump this on EVERY change of the struct below, or an old
+#define SET_VER 16u          /* bump this on EVERY change of the struct below, or an old
                              * record is read at the wrong offsets and values land as rubbish */
 #define NEUTRAL 64u
 typedef struct {
@@ -113,13 +113,13 @@ typedef struct {
     uint8_t au_v[NAUTO][NSTEP];  /* and its value at each sixteenth, read back smoothed */
     uint8_t rec[NLINE][NSTEP];   /* what you played in by hand, on top of what is generated. It lives
                                   * here so a snapshot carries it: a motif belongs to its beat. */
-    uint8_t pflt, ptight;        /* HOME's FILTER (9: open .. 0: shut) and TIGHT (0..3): they belong to the
+    uint8_t pflt, ptight, pcrush;   /* HOME's FILTER (9: open .. 0: shut), TIGHT and CRUSH (0..3): they belong to the
                                   * beat, so snapshots and saves keep them (past byte 255: never automated) */
 } set_t;
 static set_t set;
 static uint8_t lfo_pg;
 /* the performance knobs (HOME, first row): played, not stored */
-enum { PF_CRUSH, PF_TAPE, PF_ROLL, PF_THROW, NPF };   /* played, not kept (FILTER and TIGHT live in set) */
+enum { PF_TAPE, PF_ROLL, PF_THROW, NPF };   /* played, not kept (FILTER, TIGHT, CRUSH live in set) */
 static uint8_t perf[NPF];
 static uint8_t brk_on;                          /* ARP held: the break (only the hats and the percussion) */
 static uint32_t roll_a0 = ~0u, roll_d, roll_hit;       /* ROLL: the tick its fragment starts on (~0: off), its length */                       /* 0: LFO 1-2, 1: LFO 3-4 (LFO pressed again) */
@@ -285,7 +285,7 @@ static void set_defaults(void)
     static const uint8_t DEF_LVL[NLINE] = {84, 84, 70, 56, 70, 70};   /* on the ten-notch lattice */
     static const uint8_t DEF_VAR[NLINE] = {1, 1, 1, 2, 2, 2};        /* four steps, not a long ramp */
     set.ver = SET_VER; set.ch = 10; set.kit = 0; set.comp = 42; set.feel = 14;
-    set.dyn = 70; set.tempo = 120; set.fxamt = 70; set.style = 0; set.pflt = 9; set.ptight = 0;
+    set.dyn = 70; set.tempo = 120; set.fxamt = 70; set.style = 0; set.pflt = 9; set.ptight = 0; set.pcrush = 0;
     set.seed = 1; set.mute = 0; set.fill = 64; set.wild = 28; set.autoroll = 0;
     for (i = 0; i < NLINE; i++) {
         set.lvl[i] = DEF_LVL[i]; set.tune[i] = NEUTRAL; set.dcy[i] = NEUTRAL; set.flt[i] = NEUTRAL;
@@ -691,9 +691,9 @@ static void app_audio(int32_t *out, uint32_t n)
             lim_g += t < lim_g ? (t - lim_g) >> 3 : (t - lim_g) >> 12;
             l = mulq15(softclip(mulq15w(l, lim_g)), vol);
             r = mulq15(softclip(mulq15w(r, lim_g)), vol);
-            if (perf[PF_CRUSH]) {                       /* CRUSH: fewer samples, fewer bits */
+            if (set.pcrush) {                           /* CRUSH: fewer samples, fewer bits */
                 static const uint8_t HOLD[4] = {1, 2, 4, 7}, BITS[4] = {0, 6, 8, 10};
-                uint32_t c = perf[PF_CRUSH] & 3u;
+                uint32_t c = set.pcrush & 3u;
                 if (++cr_n >= HOLD[c]) { cr_n = 0; cr_l = l >> BITS[c] << BITS[c]; cr_r = r >> BITS[c] << BITS[c]; }
                 l = cr_l; r = cr_r;
             }
@@ -734,7 +734,7 @@ static const char *const LHOME_NAME[NHDEST] = {"CPX", "FILT", "TIGHT", "CRUSH"};
 static uint8_t *lhome_arr(uint32_t d)
 {
     switch (d) {
-    case 0: return &set.comp; case 1: return &set.pflt; case 2: return &set.ptight; default: return &perf[PF_CRUSH];
+    case 0: return &set.comp; case 1: return &set.pflt; case 2: return &set.ptight; default: return &set.pcrush;
     }
 }
 static uint32_t ldest_n(uint32_t dl) { return dl >= NLINE ? NHDEST : NLDEST; }
@@ -882,7 +882,7 @@ static void beat_original(void)                    /* the style as it writes its
     set.style = (uint16_t)p;
     set.comp = 0; set.wild = 0; set.feel = REF_FEEL[p];
     sr_put(&set.pflt, 9, 1); sr_put(&set.ptight, 0, 1);         /* HOME: filter and tight off, */
-    perf[PF_CRUSH] = 0; perf[PF_TAPE] = 0;                      /* crush and tape off, */
+    sr_put(&set.pcrush, 0, 1); perf[PF_TAPE] = 0;               /* crush and tape off, */
     sr_put(&set.dyn, 70, 1); sr_put(&set.fill, 64, 1); set.autoroll = 0;   /* DYN 5, FILL 4, AUTO off */
     for (i = 0; i < NLINE; i++) {
         sr_put(&set.tune[i], NEUTRAL, 1); sr_put(&set.dcy[i], NEUTRAL, 1); sr_put(&set.flt[i], NEUTRAL, 1);
@@ -957,6 +957,7 @@ static void set_check(void)
     if (set.kit >= NKIT) set.kit = 0;
     if (set.pflt > 9u) set.pflt = 9;
     if (set.ptight > 3u) set.ptight = 0;
+    if (set.pcrush > 3u) set.pcrush = 0;
     if (set.style >= STYLE_MAX) set.style = STYLE_MAX - 1u;
     if (set.comp > 127u) set.comp = 56;
     if (set.feel > 127u) set.feel = 0;
@@ -1023,8 +1024,8 @@ static knob_t knob_at(uint32_t row, uint32_t k)
         if (row == 0u) switch (k) {                     /* to play with */
         case 0: n.name = "FILTER"; n.base = &set.pflt; n.hi = 9u; break;     /* 9: open, left: closing */
         case 1: n.name = "TIGHT";  n.base = &set.ptight; n.hi = 3u; break;
-        case 2: n.name = "CRUSH";  n.base = &perf[PF_CRUSH]; n.hi = 3u; break;
-        default: n.name = "TAPE";  n.base = &perf[PF_TAPE]; n.hi = 1u; break;
+        case 2: n.name = "CRUSH";  n.base = &set.pcrush; n.hi = 3u; break;
+        default: n.name = "CPX";   n.base = &set.comp; n.step = 14; n.hi = 126; break;
         }
         else if (row == 1u) switch (k) {               /* how it plays (OCT- held) */
         case 0: n.name = "FEEL"; n.base = &set.feel;  n.step = 14; n.hi = 126; break;
@@ -1191,6 +1192,7 @@ static const uint8_t GLO_LANE[NLANE] = {    /* the MIDI map: the same keys, the 
 };
 static uint8_t WHITE[NLANE], KEYLANE[27], KEYMUTE[27];
 #define KEY_THROW 25u                       /* the last F#: THROW while held */
+#define KEY_TAPE 22u                        /* the last D#: a TAPE stop, two beats, then back */
 
 static void build_keymap(void)
 {
@@ -1465,10 +1467,10 @@ static void draw_top(void)
         draw_tb(0, 18, 240, &FONT_S, toast_s, C_ACC, 1);
         return;
     }
-    {   /* the three that have no knob in sight: complexity above all */
+    {   /* the snapshot playing, how freely, how often a fill */
         static const char *const F[4] = {"OFF", "2", "4", "8"};
-        q = put(s, "CPX ");
-        q = put_u(q, (uint32_t)set.comp / 14u);
+        q = put(s, "SNAP ");
+        if (snap_active < NSNAP) q = put_u(q, snap_active + 1u); else q = put(q, "-");
         q = put(q, "   WILD ");
         q = put_u(q, (uint32_t)set.wild / 14u);
         q = put(q, "   FILL ");
@@ -1822,8 +1824,7 @@ static void draw_knob_row(uint32_t row, int32_t y, int lit)
             cv_rect(x, 20, (int32_t)(*c) * 52 / (int32_t)n.hi, 7, lit ? bar : line_dim(1u, 4u, 10u));
         }
         if (n.base == &set.pflt) { if (*c >= 9u) put(s, "OFF"); else put_u(put(s, "LP "), 9u - *c); }
-        else if (n.base == &set.ptight || n.base == &perf[PF_CRUSH]) { if (*c) put_u(s, *c); else put(s, "OFF"); }
-        else if (n.base == &perf[PF_TAPE]) put(s, *c ? "ON" : "OFF");
+        else if (n.base == &set.ptight || n.base == &set.pcrush) { if (*c) put_u(s, *c); else put(s, "OFF"); }
         else if (n.base == &set.kit) put(s, kit_name(*c));
         else if (n.base == set.tune || n.base == set.flt) put_s(s, (int32_t)*c - (int32_t)NEUTRAL);
         else if (n.base == set.notes) { if (*c) put_u(s, (uint32_t)*c - 1u); else put(s, "AUTO"); }
@@ -1979,6 +1980,7 @@ static void app_main(void)
                 for (w = NLANE - 4u; w < NLANE; w++) if (keys >> WHITE[w] & 1u) r = w - (NLANE - 4u) + 1u;
             perf[PF_ROLL] = (uint8_t)r;
             perf[PF_THROW] = (uint8_t)(!lib_typing && (keys >> KEY_THROW & 1u));
+            if (!lib_typing && (down >> KEY_TAPE & 1u) && clk_run) perf[PF_TAPE] = 1;   /* it ends by itself */
         }
 
         if (lib_typing) {                   /* the keyboard writes; it plays nothing and picks nothing */
@@ -2198,14 +2200,16 @@ static void app_main(void)
             }
             dirty = 1; t_change = fm1_ms;
         }
-        if ((e = link_enc_take(ENC_ALGORITHM)) != 0) {
-            pat_again = 1;
-            set.comp = (uint8_t)clamp((int32_t)set.comp + 14 * e, 0, 126);
-            pat_now = 1; dirty = 1; t_change = fm1_ms;
-        }
-        if ((e = link_enc_take(ENC_PRESETS)) != 0) {
+        if ((e = link_enc_take(ENC_ALGORITHM)) != 0) {              /* ALGORITHM: the style */
             pat_again = 1;
             set.style = (uint16_t)clamp((int32_t)set.style + e, 0, (int32_t)STYLE_MAX - 1);
+            dirty = 1; t_change = fm1_ms;
+        }
+        if ((e = link_enc_take(ENC_PRESETS)) != 0) {                /* PRESETS: the kit, named as it goes by */
+            char ks[24];
+            set.kit = (uint8_t)clamp((int32_t)set.kit + e, 0, (int32_t)NKIT - 1);
+            put(put(ks, "KIT "), kit_name(set.kit));
+            toast(ks);
             dirty = 1; t_change = fm1_ms;
         }
         for (k = 0; k < 4u; k++) {
@@ -2333,7 +2337,8 @@ static void app_main(void)
             else if (KEYLANE[k] < NLANE) fm1_led_key(KEY_LED(k), lane_hit >> KEY_PIN[KEYLANE[k]] & 1u);
             else if (KEYMUTE[k] < NLINE) fm1_led_key(KEY_LED(k), !(set.mute >> KEYMUTE[k] & 1u));
             else if (k == KEY_THROW) fm1_led_key(KEY_LED(k), keys >> k & 1u);
-            {   int glow = page != PG_SNAP && (KEYLANE[k] < NPICK || k == KEY_THROW
+            else if (k == KEY_TAPE) fm1_led_key(KEY_LED(k), perf[PF_TAPE] != 0);
+            {   int glow = page != PG_SNAP && (KEYLANE[k] < NPICK || k == KEY_THROW || k == KEY_TAPE
                            || (page == PG_HOME && KEYLANE[k] >= NLANE - 4u && KEYLANE[k] < NLANE));
                 fm1_led_key_glow(KEY_LED(k), glow); }
         }
@@ -2358,7 +2363,7 @@ static void app_main(void)
 
         sg = ((uint32_t)page | (uint32_t)knob_row() << 3 | (uint32_t)sel_line << 6
               | (uint32_t)set.style << 9 | (uint32_t)set.tempo << 17)
-           ^ ((uint32_t)set.comp << 25) ^ ((uint32_t)set.wild << 18) ^ ((uint32_t)set.fill << 11)
+           ^ ((uint32_t)snap_active << 25) ^ ((uint32_t)set.wild << 18) ^ ((uint32_t)set.fill << 11)
            ^ ((uint32_t)lib_sel << 22)      /* the shelf writes its place in the tab */
            ^ ((uint32_t)lfo_pg * 3141592653u) /* and the waves theirs */
            ^ ((uint32_t)set.kit * 40503u)   /* and the kits theirs */
