@@ -1,0 +1,9 @@
+{
+  "what": "A generative drum machine. Pick a style and a complexity: six instruments play a beat that changes from bar to bar. 39 kits (synthesised and sampled), snapshots, a library, four LFOs, and live controls: filter, roll, tape stop, throw, fills and breaks.",
+  "kinds": "drums",
+  "author": "FranP",
+  "displayname": "COME AND PLAY",
+  "image": "assets/screen.png",
+  "color": "#FFAA3C",
+  "sounds": "own"
+}
