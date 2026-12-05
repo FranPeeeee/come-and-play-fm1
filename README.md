@@ -3,7 +3,7 @@
 **A generative drum machine for the M-VAVE FM-1.**
 
 COME AND PLAY writes the beat for you. Pick a style, set how busy it is, and it plays six instruments (kick, snare,
-clap, hats, toms, percussion) that change from bar to bar the way a drummer would. You steer it with a handful of
+clap, hats, toms, percussion) that change from bar to bar. You steer it with a handful of
 knobs and keys rather than programming steps.
 
 <p align="center">
@@ -29,8 +29,6 @@ knobs and keys rather than programming steps.
 - **Top encoders:** PRESETS picks the kit, ALGORITHM the style, SELECT how wild it plays.
 - **Record** hits from the keys, quantised to 1/16.
 - MIDI in and out (USB and TRS), MIDI clock sync, a per-instrument MIDI map, USB audio, FM-1 Mirror, backup.
-- **Viewer** (`tools/viewer/come-and-play-viewer.html`, Chrome): the screen live, with the buttons, encoders and keys
-  lighting as they are used, for videos. Double-click: full screen.
 
 The full manual: [MANUAL.md](MANUAL.md).
 
@@ -40,8 +38,8 @@ The full manual: [MANUAL.md](MANUAL.md).
 | --- | --- |
 | HOME | The beat; FILTER, TIGHT, CRUSH, CPX (OCT- held: FEEL, DYN, FILL, AUTO) |
 | White keys 1-6 | One instrument: its sound, tone, effects |
-| FX | The shared delay, reverb and chorus |
-| LFO (twice: 3 and 4) | The LFOs |
+| FX | The delay, reverb and chorus |
+| LFO (twice: 3 and 4) | 4 LFOs |
 | SEL | The kits |
 | SAVE (twice: library) | The snapshots; the library |
 | GLO (1, 2, 3) | Tempo; MIDI sync and channel; MIDI map |

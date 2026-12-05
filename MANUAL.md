@@ -1,7 +1,7 @@
 # COME AND PLAY – Manual
 
-COME AND PLAY is a generative drum machine for the M-VAVE FM-1. It writes the beat itself, bar after bar, the way a
-drummer would play a style. You do not program steps: you choose a style and a kit, then steer how busy, how loose
+COME AND PLAY is a generative drum machine for the M-VAVE FM-1. It writes the beat itself, bar after bar, in the
+style you choose. You do not program steps: you choose a style and a kit, then steer how busy, how loose
 and how loud it plays, and you play effects live on the keys.
 
 The beat has six instruments, called lines: **KICK, SNARE, CLAP, HAT, TOM, PERC**. Each line has its own sound and
@@ -25,7 +25,6 @@ in a library of 24 projects.
 - [Recording and automation](#recording-and-automation)
 - [Random, undo, reset](#random-undo-reset)
 - [MIDI and USB](#midi-and-usb)
-- [Viewer](#viewer)
 - [Install](#install)
 
 ## The panel
@@ -33,7 +32,7 @@ in a library of 24 projects.
 | Control | Role |
 | --- | --- |
 | **MASTER** | Volume. |
-| **SELECT** | WILD: how freely the style is read. On the tempo, kit and library pages: scrolls. |
+| **SELECT** | WILD: how freely the style is read. |
 | **PRESETS** | The kit. |
 | **ALGORITHM** | The style. |
 | **KNOB1–KNOB4** | The four settings shown at the bottom of the page. |
@@ -290,18 +289,6 @@ hits and knob movements.
   page. MIDI clock and start / stop when CLOCK is MIDI IN.
 - **USB audio**: the FM-1 is an audio input for the computer.
 - The FM-1 appears as **FM-1** on the computer.
-
-## Viewer
-
-`tools/viewer/come-and-play-viewer.html` shows the FM-1 live in Chrome: the screen, the buttons, encoders and keys
-as they are used, the LEDs, and a caption of the last action. It is made for videos.
-
-1. Connect the FM-1 over USB.
-2. Open the page in Chrome (Safari has no Web MIDI) and allow MIDI.
-3. The page finds the FM-1. If there are several MIDI devices, click its name at the bottom.
-4. Double-click: full screen. The bar at the bottom hides when the mouse is still.
-
-The FM-1 Mirror app (Patrick F. Kellogg) also works: it shows the screen only.
 
 ## Install
 
