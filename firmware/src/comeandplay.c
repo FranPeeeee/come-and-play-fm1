@@ -122,6 +122,7 @@ static uint8_t lfo_pg;
 /* the performance knobs (HOME, first row): played, not stored */
 enum { PF_TAPE, PF_ROLL, PF_THROW, NPF };   /* played, not kept (FILTER, TIGHT, CRUSH live in set) */
 static uint8_t perf[NPF];
+static uint32_t uk_hold;                        /* OCT- held on a MY KIT since */
 static uint8_t brk_on;                          /* ARP held: the break (only the hats and the percussion) */
 static uint32_t roll_a0 = ~0u, roll_d, roll_hit;       /* ROLL: the tick its fragment starts on (~0: off), its length */                       /* 0: LFO 1-2, 1: LFO 3-4 (LFO pressed again) */
 
@@ -156,6 +157,18 @@ static void bank_load(void)
         for (i = SNAP_HALF; i < NSNAP; i++) bank.s[i].ver = 0;
     }
 }
+/* MY KITS: a RANDOM KIT kept, the kit each line plays (255: an empty slot). Their own blob, saved with the rest */
+#define NUK 8u
+#define UK_VER 1u
+static struct { uint8_t ver, k[NUK][NLINE]; } uk;
+static uint8_t uk_dirty;
+static void uk_load(void)
+{
+    uint32_t i, j;
+    if (blob_load(2u, &uk, sizeof uk) || uk.ver != UK_VER) { uk.ver = UK_VER; for (i = 0; i < NUK; i++) uk.k[i][0] = 255u; }
+    for (i = 0; i < NUK; i++) for (j = 0; j < NLINE; j++) if (uk.k[i][j] >= NKIT) uk.k[i][0] = 255u;
+}
+static uint32_t uk_n(void) { uint32_t i, n = 0; for (i = 0; i < NUK; i++) n += uk.k[i][0] != 255u; return n; }
 _Static_assert(BANK_LO <= SECTOR_MAX && BANK_HI <= SECTOR_MAX, "the snapshot bank must fit its two sectors");
 
 /* ---- the library: twenty-four projects. A project is the whole of it: the beat as it stands AND the
@@ -1226,7 +1239,52 @@ static void kit_draw(void)                      /* RANDOM KIT: each line from a 
         }
     } while (same);                             /* all six from one kit is no draw */
 }
-static uint32_t kit_sig(void) { uint32_t i, h = set.kit; for (i = 0; i < NLINE; i++) h = h * 131u + set.lkit[i]; return h; }
+static uint32_t kit_sig(void)
+{
+    uint32_t i, h = set.kit;
+    for (i = 0; i < NLINE; i++) h = h * 131u + set.lkit[i];
+    for (i = 0; i < NUK * NLINE; i++) h = h * 31u + uk.k[i / NLINE][i % NLINE];
+    return h;
+}
+static int uk_cur(void)                         /* the MY KIT that is playing, or -1 */
+{
+    uint32_t i, j;
+    if (!kit_mixed()) return -1;
+    for (i = 0; i < NUK; i++) {
+        if (uk.k[i][0] == 255u) continue;
+        for (j = 0; j < NLINE && uk.k[i][j] == set.lkit[j]; j++) ;
+        if (j == NLINE) return (int)i;
+    }
+    return -1;
+}
+/* the list: FRAN P kits, MY KITS (the ones kept), FM1 kits; a place in it */
+static uint32_t kit_pos(void)
+{
+    int m = uk_cur();
+    uint32_t i, p;
+    if (m >= 0) { for (i = 0, p = NSKIT; i < (uint32_t)m; i++) p += uk.k[i][0] != 255u; return p; }
+    return set.kit < NSKIT ? set.kit : set.kit + uk_n();
+}
+static void kit_goto(uint32_t p)
+{
+    uint32_t nu = uk_n(), i, j;
+    if (p < NSKIT) { set.kit = (uint8_t)p; kit_follow(); return; }
+    if (p >= NSKIT + nu) { set.kit = (uint8_t)(p - nu); kit_follow(); return; }
+    p -= NSKIT;
+    for (i = 0; i < NUK; i++) if (uk.k[i][0] != 255u && !p--) break;
+    for (j = 0; j < NLINE; j++) set.lkit[j] = uk.k[i][j];
+    set.kit = uk.k[i][0];                        /* the family a new draw comes from */
+}
+static void kit_step(int32_t e) { kit_goto((uint32_t)clamp((int32_t)kit_pos() + e, 0, (int32_t)(NKIT + uk_n()) - 1)); }
+static char *put(char *p, const char *a);
+static char *put_u(char *p, uint32_t v);
+static char *kit_label(char *s, int full)       /* what is playing, by name */
+{
+    int m = uk_cur();
+    if (m >= 0) return put_u(put(s, "MY KIT "), (uint32_t)m + 1u);
+    if (kit_mixed()) return put(s, full ? "RANDOM KIT" : "RANDOM");
+    return put(s, kit_name(set.kit));
+}
 static const char *kit_style(uint32_t k) { k %= NKIT; return k < NSKIT ? SKITS[k].style : DS_KITS[k - NSKIT].style; }
 static char *put(char *p, const char *a) { while (*a) *p++ = *a++; *p = 0; return p; }
 static char *put_u(char *p, uint32_t v)
@@ -1447,7 +1505,7 @@ static void draw_top(void)
         put(s, "SNAP");
     } else if (page == PG_KIT) {
         uint32_t kk = set.kit % NKIT;
-        if (kit_mixed()) put(s, "RANDOM"); else {
+        if (kit_mixed()) kit_label(s, 0); else {
         q = put(s, kk < NSKIT ? "FRAN P " : "FM1 ");          /* (no "/n" after FRAN P: the tab would run */
         q = put_u(q, kk < NSKIT ? kk + 1u : kk - NSKIT + 1u); /*  into the style) */
         if (kk >= NSKIT) { q = put(q, "/"); put_u(q, NFKIT); } }
@@ -1609,30 +1667,39 @@ static void draw_camera(void)
 static uint32_t kit_hit_at[NLINE];
 static void draw_kit_list(void)
 {
-    /* rows: a heading, the sample kits, a heading, the FM1 kits */
-    uint32_t kit = set.kit % NKIT, nr = NKIT + 2u, rk = kit < NSKIT ? kit + 1u : kit + 2u, i;
+    /* rows: a heading, the FRAN P kits, [a heading, the MY KITS kept], a heading, the FM1 kits. The
+     * row of what is playing: a draw shows on the row of the kit it was drawn from */
+    uint32_t nu = uk_n(), hu = nu ? NSKIT + 1u : ~0u, hf = NSKIT + 1u + (nu ? nu + 1u : 0u);
+    uint32_t nr = NKIT + 2u + (nu ? nu + 1u : 0u), pos = kit_pos(), i;
+    uint32_t rk = pos < NSKIT ? pos + 1u : pos < NSKIT + nu ? pos + 2u : pos + 2u + (nu ? 1u : 0u);
     uint32_t top = rk < 2u ? 0u : rk + 3u > nr ? nr - 5u : rk - 2u;
+    int mine = uk_cur() >= 0;
     char s[24];
     cv_begin(240, 100, bg());
     for (i = 0; i < 5u && top + i < nr; i++) {
-        uint32_t r = top + i, n;
+        uint32_t r = top + i, no;
         int32_t y = (int32_t)i * 20;
-        int here;
-        if (r == 0u || r == NSKIT + 1u) {               /* a heading */
-            const char *h = r ? "FM1 KITS" : "FRAN P KITS";
+        int here = r == rk;
+        const char *nm, *st;
+        if (r == 0u || r == hu || r == hf) {            /* a heading */
+            const char *h = r == hf ? "FM1 KITS" : r ? "MY KITS" : "FRAN P KITS";
             int32_t w = text_w(&FONT_S, h);
             cv_text(10, y + 3, &FONT_S, h, C_KITP);
             cv_rect(16 + w, y + 10, 224 - w - 16, 1, RGB(90, 45, 38));
             continue;
         }
-        n = r <= NSKIT ? r - 1u : r - 2u;
-        here = n == kit;
+        if (r <= NSKIT) { no = r; nm = kit_name(r - 1u); st = kit_style(r - 1u); }
+        else if (r < hf) {                              /* a MY KIT: its own number */
+            uint32_t k = r - NSKIT - 2u, j;
+            for (j = 0; j < NUK; j++) if (uk.k[j][0] != 255u && !k--) break;
+            no = j + 1u; put_u(put(s, "MY KIT "), no); nm = s; st = "";
+        } else { no = r - hf; nm = kit_name(NSKIT + no - 1u); st = kit_style(NSKIT + no - 1u); }
+        if (here && kit_mixed() && !mine) { nm = "RANDOM KIT"; st = ""; }
         if (here) { cv_rect(0, y, 240, 19, RGB(52, 30, 26)); cv_rect(0, y, 3, 19, C_KITP); }
-        { uint32_t no = n < NSKIT ? n + 1u : n - NSKIT + 1u;
-          if (no < 10u) put_u(put(s, "0"), no); else put_u(s, no); }
-        cv_text(14, y + 2, &FONT_S, s, here ? C_KITP : C_OFF);
-        cv_text(48, y + 2, &FONT_S, here && kit_mixed() ? "RANDOM KIT" : kit_name(n), here ? C_WHITE : C_TXT);
-        if (!(here && kit_mixed())) cv_text(150, y + 2, &FONT_S, kit_style(n), here ? C_TXT : C_OFF);
+        cv_text(48, y + 2, &FONT_S, nm, here ? C_WHITE : C_TXT);
+        { char ns[4]; if (no < 10u) put_u(put(ns, "0"), no); else put_u(ns, no);
+          cv_text(14, y + 2, &FONT_S, ns, here ? C_KITP : C_OFF); }
+        cv_text(150, y + 2, &FONT_S, st, here ? C_TXT : C_OFF);
     }
     cv_blit(0, GY + 2);
 }
@@ -1844,7 +1911,7 @@ static void draw_knob_row(uint32_t row, int32_t y, int lit)
         }
         if (n.base == &set.pflt) { if (*c >= 9u) put(s, "OFF"); else put_u(put(s, "LP "), 9u - *c); }
         else if (n.base == &set.ptight || n.base == &set.pcrush) { if (*c) put_u(s, *c); else put(s, "OFF"); }
-        else if (n.base == &set.kit) put(s, kit_mixed() ? "RANDOM" : kit_name(*c));
+        else if (n.base == &set.kit) kit_label(s, 0);
         else if (n.base == set.tune || n.base == set.flt) put_s(s, (int32_t)*c - (int32_t)NEUTRAL);
         else if (n.base == set.notes) { if (*c) put_u(s, (uint32_t)*c - 1u); else put(s, "AUTO"); }
         else if (n.base == &set.ch) { if (*c) put_u(s, *c); else put(s, "OMNI"); }
@@ -1916,7 +1983,7 @@ static void draw_knobs(void)
 static void draw_name(void)                     /* the kit, wherever you are */
 {
     char s[40], *q = put(s, "KIT ");
-    put(q, kit_mixed() ? "RANDOM" : kit_name(set.kit));
+    kit_label(q, 0);
     draw_tb(0, 222, 240, &FONT_S, s, C_WHITE, 1);
     lcd_fill(0, 238, 240, 2, bg());
 }
@@ -1954,7 +2021,7 @@ static void app_main(void)
 
     build_keymap();
     set_load();
-    bank_load();
+    bank_load(); uk_load();
     lib_index();
     midi_ch = set.ch;
     clk_tempo = set.tempo;
@@ -2096,6 +2163,18 @@ static void app_main(void)
             arp_at = 0;
         }
         if (b & (1u << BTN_HOME)) page = PG_HOME;
+        if ((b & (1u << BTN_SAVE)) && page == PG_KIT && kit_mixed() && uk_cur() < 0) {   /* a draw kept */
+            uint32_t i, j;
+            char ts[24];
+            for (i = 0; i < NUK && uk.k[i][0] != 255u; i++) ;
+            if (i == NUK) toast("MY KITS FULL");
+            else {
+                for (j = 0; j < NLINE; j++) uk.k[i][j] = set.lkit[j];
+                uk_dirty = 1; dirty = 1; t_change = fm1_ms;
+                put_u(put(ts, "SAVED MY KIT "), i + 1u); toast(ts);
+            }
+            b &= ~(1u << BTN_SAVE);
+        }
         if (b & (1u << BTN_SAVE)) page = page == PG_SNAP ? PG_LIB : PG_SNAP;   /* twice: the shelf */
         if (b & (1u << BTN_FX))   page = PG_FX;
         if (b & (1u << BTN_LFO)) { if (page == PG_LFO) lfo_pg ^= 1u; else lfo_pg = 0; page = PG_LFO; }   /* twice: 3 and 4 */
@@ -2175,8 +2254,20 @@ static void app_main(void)
         if (page == PG_KIT && (b & (1u << BTN_OCT_UP))) {
             hist_push(); kit_draw(); toast("RANDOM KIT"); dirty = 1; t_change = fm1_ms;
         }
-        if (page == PG_KIT && (b & (1u << BTN_OCT_DOWN)) && kit_mixed()) {
-            hist_push(); kit_follow(); toast(kit_name(set.kit)); dirty = 1; t_change = fm1_ms;
+        if (page == PG_KIT && (b & (1u << BTN_OCT_DOWN))) {
+            if (uk_cur() >= 0) uk_hold = fm1_ms;     /* a MY KIT: held, it goes */
+            else if (kit_mixed()) { hist_push(); kit_follow(); toast(kit_name(set.kit)); dirty = 1; t_change = fm1_ms; }
+        }
+        if (uk_hold && (page != PG_KIT || !(fm1_in.buttons >> BTN_OCT_DOWN & 1u))) uk_hold = 0;
+        if (uk_hold && fm1_ms - uk_hold > 1000u) {
+            int m = uk_cur();
+            char ts[24];
+            uk_hold = 0;
+            if (m >= 0) {
+                uk.k[m][0] = 255u; uk_dirty = 1;
+                put(put_u(put(ts, "MY KIT "), (uint32_t)m + 1u), " ERASED"); toast(ts);
+                dirty = 1; t_change = fm1_ms;
+            }
         }
         if (page == PG_TEMPO && (b & (1u << BTN_OCT_UP))) {   /* tap: the mean of the last taps */
             clock_tap(); set.tempo = (uint8_t)clk_tempo; dirty = 1; t_change = fm1_ms;
@@ -2216,8 +2307,7 @@ static void app_main(void)
                 set.tempo = (uint8_t)clamp((int32_t)set.tempo + accel(ENC_SELECT, e), 40, 240);
                 clk_tempo = set.tempo;
             } else if (page == PG_KIT) {                    /* the kits: scroll them */
-                set.kit = (uint8_t)clamp((int32_t)set.kit + e, 0, (int32_t)NKIT - 1);
-                kit_follow();
+                kit_step(e);
             } else if (page == PG_LIB && !lib_typing && !lib_arm) {   /* the shelf: scroll it */
                 lib_sel = (uint8_t)clamp((int32_t)lib_sel + e, 0, (int32_t)NLIB - 1);
             } else {                                        /* alone: how freely the style is read */
@@ -2233,9 +2323,8 @@ static void app_main(void)
         }
         if ((e = link_enc_take(ENC_PRESETS)) != 0) {                /* PRESETS: the kit, named as it goes by */
             char ks[24];
-            set.kit = (uint8_t)clamp((int32_t)set.kit + e, 0, (int32_t)NKIT - 1);
-            kit_follow();
-            put(put(ks, "KIT "), kit_name(set.kit));
+            kit_step(e);
+            kit_label(put(ks, "KIT "), 1);
             toast(ks);
             dirty = 1; t_change = fm1_ms;
         }
@@ -2254,9 +2343,10 @@ static void app_main(void)
                 uint32_t w = lfo_on(c) - 1u;
                 set.lf[w].base = (uint8_t)clamp((int32_t)set.lf[w].base + (int32_t)n.step * e, n.lo, n.hi);
                 *c = set.lf[w].base;
+            } else if (c == &set.kit) {
+                kit_step(e);
             } else {
                 *c = (uint8_t)clamp((int32_t)*c + (int32_t)n.step * e, n.lo, n.hi);
-                if (c == &set.kit) kit_follow();
             }
             {   /* a wave just pointed somewhere new takes that setting's value as its centre */
                 uint32_t w;
@@ -2461,7 +2551,9 @@ static void app_main(void)
             sg = kit_sig() * 2654435761u + (uint32_t)page;
             if (sg != grid_drawn) {
                 grid_drawn = sg; lcd_fill(0, GY, 240, 240 - GY, bg()); draw_kit_list();
-                draw_tb(0, 214, 240, &FONT_S, "OCT+ RANDOM KIT    OCT- BACK", C_OFF, 1);
+                draw_tb(0, 214, 240, &FONT_S, uk_cur() >= 0 ? "OCT+ RANDOM   HOLD OCT- ERASE"
+                                            : kit_mixed() ? "SAVE KEEP  OCT+ NEW  OCT- BACK"
+                                            : "OCT+ RANDOM KIT", C_OFF, 1);
                 knobs_drawn = ~0u;
             }
             sg = set.mute;
@@ -2521,7 +2613,7 @@ static void app_main(void)
             }
         }
         if (sg != knobs_drawn) { knobs_drawn = sg; draw_knobs(); }
-        sg = kit_sig() ^ (uint32_t)snap_active << 8 | (uint32_t)bank.used << 16
+        sg = (kit_sig() ^ (uint32_t)snap_active << 8) | (uint32_t)bank.used << 16
            | (uint32_t)page << 28;        /* the page too: its last line must not survive a change */
         if (sg != name_drawn) { name_drawn = sg; if (page != PG_LINE) draw_name(); }
         (void)status_drawn;
@@ -2531,6 +2623,7 @@ static void app_main(void)
             set_check();
             settings_save(&set, sizeof set);
             if (snap_dirty) { bank_save(); snap_dirty = 0; }
+            if (uk_dirty) { blob_save(2u, &uk, sizeof uk); uk_dirty = 0; }
             dirty = 0;
         }
     }

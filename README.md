@@ -12,7 +12,8 @@ knobs and keys rather than programming steps.
 
 - **Six styles:** house, rock, funk, afro-cuban, breakbeat, hip-hop. Complexity, wildness, variation and fills shape
   what the generator writes; RANDOM and SUPER RANDOM draw new beats, EDIT undoes them.
-- **Sounds:** 32 synthesised kits (the drum engine of SLOOP) and 8 sample kits (FRAN P 1 to 8). Per instrument:
+- **Sounds:** 32 synthesised kits (the drum engine of SLOOP) and 8 sample kits (FRAN P 1 to 8). RANDOM KIT (OCT+ on
+  the KIT page) gives each instrument a kit of the same family; SAVE keeps the draw as one of 8 MY KITS. Per instrument:
   level, tune, decay, filter, drive, sound variant, speed (÷2, ×1, ×2), chorus, delay and reverb sends.
 - **Four LFOs** and three automation lanes recorded from the knobs.
 - **16 snapshots** (changed on the bar line) and a library of 24 named projects, each with its 16 snapshots.
