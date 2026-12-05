@@ -1353,7 +1353,8 @@ static void title_mask(const char *t)
     cv_text(0, 0, &FONT_L, t, C_WHITE);
     for (i = 0; i < title_w * TM_H; i++) title_m[i] = cv_px[i] != 0u;
 }
-/* zoom: the title's size, Q8 (256 = as the font draws it), centred on the screen */
+/* zoom: the title's size, Q8 (256 = as the font draws it), centred on the screen; title_lv: its white, 0..255 */
+static uint32_t title_lv = 255u;
 static void draw_field(uint32_t drift, uint32_t zoom, const char *sub)
 {
     uint32_t s, x, l, dens[NLINE], ph;
@@ -1395,8 +1396,9 @@ static void draw_field(uint32_t drift, uint32_t zoom, const char *sub)
                 int32_t xx;
                 uint32_t st = (256u << 16) / zoom, sx = (uint32_t)(xa - x0) * st;   /* no divide per pixel */
                 if (sy >= TM_H) continue;
+                uint16_t tc = swap16((uint16_t)((title_lv >> 3) << 11 | (title_lv >> 2) << 5 | title_lv >> 3));
                 for (xx = xa; xx < xb; xx++, sx += st)
-                    if ((sx >> 16) < title_w && row[sx >> 16]) cv_px[(uint32_t)(yy - y0) * 240u + (uint32_t)xx] = swap16(C_WHITE);
+                    if ((sx >> 16) < title_w && row[sx >> 16]) cv_px[(uint32_t)(yy - y0) * 240u + (uint32_t)xx] = tc;
             }
         }
         if (sub && s == 3u)                              /* the signature stays put, small, at the foot */
@@ -2040,6 +2042,7 @@ static void app_main(void)
             uint32_t t = fm1_ms - t0, x = t * 1761u / 2500u;          /* log2 of the growth, Q8: 0..6.88 */
             uint32_t f = x & 255u, z = 26u << (x >> 8);
             z = z + (z * f * (168u + (88u * f >> 8)) >> 16);          /* 2^f, near enough */
+            title_lv = t < 2000u ? 255u : (2500u - t) * 255u / 500u;   /* the last half second: to black */
             platform_poll();
             draw_field(rest_ph, z, "FRANP");
             rest_ph += WAVE * 2u;
