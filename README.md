@@ -28,6 +28,14 @@ knobs and keys rather than programming steps.
 
 The full manual: [MANUAL.md](MANUAL.md).
 
+<p align="center">
+<img src="assets/screens/home.jpg" width="180" alt="HOME">
+<img src="assets/screens/snap.jpg" width="180" alt="Snapshots">
+<img src="assets/screens/fx.jpg" width="180" alt="FX">
+<img src="assets/screens/lfo.jpg" width="180" alt="LFO">
+<img src="assets/screens/midi-map.jpg" width="180" alt="MIDI map">
+</p>
+
 ## Pages
 
 | Button | Page |

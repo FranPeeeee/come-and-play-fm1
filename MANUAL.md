@@ -102,6 +102,8 @@ The roles of keys 1–16 change on the snapshot, LFO, MIDI map and library pages
 
 ## HOME
 
+<img src="assets/screens/home.jpg" width="240" alt="HOME">
+
 The beat: six rows of sixteen steps, one per line, with the bar playing. The top line shows the style and the tempo,
 the second line the kit. Under the steps: the current snapshot (`SNAP n`), WILD and FILL.
 
@@ -186,6 +188,8 @@ kept separately; RESET BEAT and FACTORY RESET leave them.
 
 ## FX
 
+<img src="assets/screens/fx.jpg" width="240" alt="FX">
+
 The three shared effects. How much each line sends to them is set on its page (OCT+ held).
 
 | Knob | First row | OCT− held |
@@ -196,6 +200,8 @@ The three shared effects. How much each line sends to them is set on its page (O
 | KNOB4 | **D.MIX** – delay level | **C.RATE** – chorus speed |
 
 ## LFO
+
+<img src="assets/screens/lfo.jpg" width="240" alt="LFO">
 
 Four LFOs, two per page: LFO 1 (first row) and 2 (OCT− held); press LFO again for 3 and 4.
 
@@ -210,6 +216,8 @@ Keys 1–6 choose the line the LFO acts on; keys 7–16 choose HOME. A knob that
 movement.
 
 ## Snapshots (SAVE)
+
+<img src="assets/screens/snap.jpg" width="240" alt="Snapshots">
 
 Sixteen snapshots of the whole beat, one per lower key.
 
@@ -240,6 +248,8 @@ A question on screen is answered with OCT+ (yes) or OCT− (no). Saving, renamin
 0-.). Tap again to cycle. OP1: cursor left. OP2: space. OP3: cursor right. OP4: delete.
 
 ## GLO: tempo, sync, MIDI map
+
+<img src="assets/screens/midi-map.jpg" width="240" alt="MIDI map">
 
 **Tempo (GLO)** – KNOB1 or SELECT: 40–240 BPM. OCT+: tap tempo. Following a MIDI clock, the tempo comes from it.
 
