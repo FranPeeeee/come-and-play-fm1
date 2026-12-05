@@ -205,13 +205,13 @@ function message(m) {
   if (m.length < 6 || m[0] !== 0xf0 || m[1] !== 0x7d || m[2] !== 0x46 || m[3] !== 0x53) return;
   if (m[4] === 1) row(m);
   else if (m[4] === 2 && m.length >= 9) event(m[5], m[6], m[7]);
-  else if (m[4] === 3) leds(m);
+  else if (m[4] === 3) { leds(m); ledAt = performance.now(); }
 }
 
 /* ---- MIDI: find the FM-1, ask for the screen about once a second ---- */
 const status = document.getElementById("status"), portsEl = document.getElementById("ports");
 const connect = document.getElementById("connect");
-let midi = null, inPort = null, outPort = null, lastData = 0, first = true, mouseAt = performance.now();
+let ledAt = 0, midi = null, inPort = null, outPort = null, lastData = 0, first = true, mouseAt = performance.now();
 function pick(name) {
   if (inPort) inPort.onmidimessage = null;
   inPort = [...midi.inputs.values()].find(p => p.name === name) || null;
@@ -240,8 +240,9 @@ setInterval(() => {
   if (!midi) return;
   if (outPort) { try { outPort.send([0xf0, 0x7d, 0x46, 0x53, first ? 1 : 0, 0xf7]); first = false; } catch (e) {} }
   const live = performance.now() - lastData < 3000, still = performance.now() - mouseAt > 3000;
-  status.textContent = !inPort ? "Choose the FM-1:" : live ? "Connected: " + inPort.name
-                     : "Waiting for " + inPort.name + "… (COME AND PLAY 1.9 or later, USB)";
+  status.textContent = !inPort ? "Choose the FM-1:" : live ? "Connected: " + inPort.name +
+                       (performance.now() - ledAt < 3000 ? "" : "  (no LEDs: COME AND PLAY 2.1 or later)")
+                     : "Waiting for " + inPort.name + "… (COME AND PLAY 2.1 or later, USB)";
   connect.classList.toggle("hide", live && still);
   document.body.classList.toggle("idle", live && still);
 }, 1000);

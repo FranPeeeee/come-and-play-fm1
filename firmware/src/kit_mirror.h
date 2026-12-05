@@ -127,6 +127,7 @@ static void mirror_leds(void)
     uint8_t m[6 + MLED_N];
     uint32_t p, ch = mled_all;
     if (!sm_on() || fm1_ms - mled_at < 30u) return;
+    if (fm1_ms - mled_at > 1000u) ch = 1;       /* and once a second: a viewer that missed one */
     for (p = 0; p < sizeof m; p++) m[p] = 0;
     mled_read(m + 5);
     for (p = 0; p < MLED_N; p++) if (m[5 + p] != mled_sent[p]) ch = 1;
