@@ -22,6 +22,8 @@ knobs and keys rather than programming steps.
 - **Top encoders:** PRESETS picks the kit, ALGORITHM the style, SELECT how wild it plays.
 - **Record** hits from the keys, quantised to 1/16.
 - MIDI in and out (USB and TRS), MIDI clock sync, a per-instrument MIDI map, USB audio, FM-1 Mirror, backup.
+- **Viewer** (`tools/viewer/come-and-play-viewer.html`, Chrome): the screen live, with the buttons, encoders and keys
+  lighting as they are used, for videos. Double-click: full screen.
 
 ## Pages
 

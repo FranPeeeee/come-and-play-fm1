@@ -2148,6 +2148,7 @@ static void app_main(void)
         }
 
         b = fm1_input_edges(&rel);
+        mirror_input(b, rel, (uint32_t)keys);
         link_buttons(b, rel);
         if (b & (1u << BTN_PLAY)) clock_toggle();
         /* ARP, the performance button: tapped, a fill at the end of the bar; held, the break */
@@ -2302,7 +2303,7 @@ static void app_main(void)
             seq_at = 0; seq_done = 0;
         }
 
-        if ((e = link_enc_take(ENC_SELECT)) != 0) {
+        if ((e = enc_take(ENC_SELECT)) != 0) {
             if (page == PG_TEMPO) {                         /* the tempo page: the speed of the machine */
                 set.tempo = (uint8_t)clamp((int32_t)set.tempo + accel(ENC_SELECT, e), 40, 240);
                 clk_tempo = set.tempo;
@@ -2316,12 +2317,12 @@ static void app_main(void)
             }
             dirty = 1; t_change = fm1_ms;
         }
-        if ((e = link_enc_take(ENC_ALGORITHM)) != 0) {              /* ALGORITHM: the style */
+        if ((e = enc_take(ENC_ALGORITHM)) != 0) {              /* ALGORITHM: the style */
             pat_again = 1;
             set.style = (uint16_t)clamp((int32_t)set.style + e, 0, (int32_t)STYLE_MAX - 1);
             dirty = 1; t_change = fm1_ms;
         }
-        if ((e = link_enc_take(ENC_PRESETS)) != 0) {                /* PRESETS: the kit, named as it goes by */
+        if ((e = enc_take(ENC_PRESETS)) != 0) {                /* PRESETS: the kit, named as it goes by */
             char ks[24];
             kit_step(e);
             kit_label(put(ks, "KIT "), 1);
@@ -2331,7 +2332,7 @@ static void app_main(void)
         for (k = 0; k < 4u; k++) {
             knob_t n = knob_at(knob_row(), k);
             uint8_t *c = knob_cell(&n);
-            if ((e = link_enc_take(ENC_KNOB1 + k)) == 0 || !c) continue;
+            if ((e = enc_take(ENC_KNOB1 + k)) == 0 || !c) continue;
             if (((int32_t)n.hi - (int32_t)n.lo) / (int32_t)n.step >= 20) e = accel(ENC_KNOB1 + k, e);
             {   /* a wave that is being pointed somewhere else gives its setting back first */
                 uint32_t w;

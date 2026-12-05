@@ -66,6 +66,46 @@ static void lcd_mirror_px(const void *p, uint32_t n)
     }
 }
 
+/* COME AND PLAY: what the hands do, for a viewer that shows it (the screen app ignores it), only while one asks:
+ * F0 7D 'F' 'S' 02 type id value F7. type 0/1 a button pressed/let go, 2 an encoder (value 64 + steps), 3/4 a key
+ * pressed/let go. Kept a moment when the USB queue is full, dropped when there is no USB */
+static uint8_t mev[64][3], mev_w, mev_r;
+static void mirror_event(uint32_t t, uint32_t id, uint32_t v)
+{
+    if (!sm_on() || (uint8_t)(mev_w - mev_r) >= 64u) return;
+    mev[mev_w & 63u][0] = (uint8_t)t; mev[mev_w & 63u][1] = (uint8_t)(id & 127u); mev[mev_w & 63u][2] = (uint8_t)(v & 127u);
+    mev_w++;
+}
+static void mirror_events_send(void)
+{
+    while (mev_r != mev_w) {
+        const uint8_t *e = mev[mev_r & 63u];
+        const uint8_t m[9] = {0xF0, 0x7D, 'F', 'S', 2, e[0], e[1], e[2], 0xF7};
+        int r = mr_send(m, 9);
+        if (r == -2) return;
+        if (r) { mev_r = mev_w; return; }
+        mev_r++;
+    }
+}
+static void mirror_input(uint32_t pressed, uint32_t released, uint32_t keys)
+{
+    static uint32_t kprev;
+    uint32_t i, d = keys ^ kprev;
+    kprev = keys;
+    if (!sm_on()) return;
+    for (i = 0; i < 14u; i++) {
+        if (pressed >> i & 1u) mirror_event(0, i, 0);
+        if (released >> i & 1u) mirror_event(1, i, 0);
+    }
+    for (i = 0; i < 32u; i++) if (d >> i & 1u) mirror_event(keys >> i & 1u ? 3u : 4u, i, 0);
+}
+static int32_t enc_take(uint32_t id)
+{
+    int32_t e = link_enc_take(id);
+    if (e) mirror_event(2, id, (uint32_t)(64 + (e > 63 ? 63 : e < -63 ? -63 : e)));
+    return e;
+}
+
 /* every main-loop pass, before platform_poll: the app's hello, then what is queued; 1 = draw the whole screen again */
 static int mirror_poll(void)
 {
@@ -79,6 +119,7 @@ static int mirror_poll(void)
         }
     }
     sm_poll(fm1_ms, mr_send);
+    mirror_events_send();
     if (sm_take_full_request() || (mr_lost && sm_on())) {
         mr_lost = 0;
         return 1;

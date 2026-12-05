@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COME AND PLAY Viewer</title>
+<style>
+:root { --bg: #0b0a09; --panel: #161311; --line: #2c2420; --off: #3a302b; --txt: #b9aaa0; --dim: #6d5f57;
+        --acc: #ffaa3c; --hot: #ff6a3c; --key: #e9e2dc; --keyb: #1d1917; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt);
+             font: 600 14px/1.2 ui-monospace, "SF Mono", Menlo, monospace; overflow: hidden; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#screen { position: absolute; left: 60px; top: 60px; width: 720px; height: 720px; image-rendering: pixelated;
+          background: #000; border-radius: 10px; box-shadow: 0 0 0 2px var(--line); }
+#legend { position: absolute; left: 60px; top: 800px; width: 720px; height: 70px; text-align: center;
+          font-size: 40px; color: var(--acc); letter-spacing: 1px; transition: opacity .4s; white-space: nowrap; }
+#panel { position: absolute; left: 840px; top: 60px; width: 1020px; height: 720px; }
+.ctl { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center;
+       color: var(--dim); background: var(--panel); border: 2px solid var(--off);
+       transition: background .25s, color .25s, border-color .25s, box-shadow .25s; }
+.enc { border-radius: 50%; }
+.btn { border-radius: 12px; font-size: 22px; }
+.lbl { position: absolute; width: 160px; text-align: center; font-size: 20px; color: var(--dim); transition: color .25s; }
+.on { background: var(--acc) !important; color: #1a1008 !important; border-color: var(--acc) !important;
+      box-shadow: 0 0 28px rgba(255, 170, 60, .55); transition: none; }
+.lit { color: var(--acc) !important; transition: none; }
+.grp { position: absolute; font-size: 16px; color: var(--dim); letter-spacing: 2px; }
+#keys { position: absolute; left: 60px; top: 900px; width: 1800px; height: 150px; }
+.wk { position: absolute; top: 0; height: 150px; background: var(--key); border-radius: 0 0 8px 8px;
+      border: 2px solid var(--bg); transition: background .25s, box-shadow .25s; }
+.bk { position: absolute; top: 0; height: 92px; background: var(--keyb); border-radius: 0 0 6px 6px; z-index: 2;
+      border: 2px solid var(--bg); transition: background .25s, box-shadow .25s; }
+.wk.on, .bk.on { background: var(--acc) !important; box-shadow: 0 0 24px rgba(255, 170, 60, .6); }
+#connect { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px; display: flex; gap: 10px;
+           align-items: center; flex-wrap: wrap; background: rgba(11, 10, 9, .92); font-size: 14px; z-index: 9;
+           transition: opacity .6s; }
+#connect button { font: inherit; color: var(--txt); background: var(--panel); border: 1px solid var(--off);
+                  border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+#connect button.sel { border-color: var(--acc); color: var(--acc); }
+#connect.hide { opacity: 0; pointer-events: none; }
+body.idle { cursor: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="screen" width="240" height="240"></canvas>
+  <div id="legend"></div>
+  <div id="panel"></div>
+  <div id="keys"></div>
+</div>
+<div id="connect"><span id="status">Starting…</span><span id="ports"></span></div>
+<script>
+"use strict";
+/* ---- layout: 1920 x 1080, scaled to the window ---- */
+const stage = document.getElementById("stage");
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transformOrigin = "50% 50%";
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+/* ---- the controls (firmware ids) ---- */
+const BTN = ["OCT-", "OCT+", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"];
+const ENC = ["SELECT", "ALGORITHM", "K1", "K2", "K3", "K4", "PRESETS"];
+const panel = document.getElementById("panel");
+const el = { btn: [], enc: [], encl: [], key: [] };
+function add(cls, x, y, w, h, text) {
+  const d = document.createElement("div");
+  d.className = "ctl " + cls;
+  Object.assign(d.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  if (text) d.textContent = text;
+  panel.appendChild(d);
+  return d;
+}
+function label(x, y, text) {
+  const d = document.createElement("div");
+  d.className = "lbl"; d.textContent = text;
+  Object.assign(d.style, { left: x - 80 + "px", top: y + "px" });
+  panel.appendChild(d);
+  return d;
+}
+function group(x, y, text) {
+  const d = document.createElement("div");
+  d.className = "grp"; d.textContent = text;
+  Object.assign(d.style, { left: x + "px", top: y + "px" });
+  panel.appendChild(d);
+}
+/* encoders: the three on top, then the four knobs */
+group(0, 0, "ENCODERS");
+[6, 1, 0].forEach((id, i) => {
+  const cx = 110 + i * 200;
+  el.enc[id] = add("enc", cx - 60, 40, 120, 120);
+  el.encl[id] = label(cx, 172, ENC[id]);
+});
+group(0, 230, "KNOBS");
+[2, 3, 4, 5].forEach((id, i) => {
+  const cx = 110 + i * 200;
+  el.enc[id] = add("enc", cx - 50, 270, 100, 100);
+  el.encl[id] = label(cx, 382, ENC[id]);
+});
+/* buttons: two rows of seven */
+group(0, 440, "BUTTONS");
+const ORDER = [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]];
+ORDER.forEach((row, r) => row.forEach((id, i) => {
+  el.btn[id] = add("btn", i * 146, 480 + r * 120, 130, 96, BTN[id]);
+}));
+/* keys: 27, F3 .. G5 */
+const NOTE = ["F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#", "E"];
+const keysEl = document.getElementById("keys");
+const BLACK = k => [1, 3, 5, 8, 10].includes(k % 12);
+const nw = 16, ww = 1800 / nw;
+let wi = 0;
+for (let k = 0; k < 27; k++) {
+  const d = document.createElement("div");
+  if (BLACK(k)) { d.className = "bk"; d.style.left = wi * ww - ww * 0.32 + "px"; d.style.width = ww * 0.64 + "px"; }
+  else { d.className = "wk"; d.style.left = wi * ww + "px"; d.style.width = ww + "px"; wi++; }
+  keysEl.appendChild(d);
+  el.key[k] = d;
+}
+const keyName = k => NOTE[k % 12] + (3 + Math.floor((k + 5) / 12));
+
+/* ---- what the hands do: lit while held, the legend says it ---- */
+const held = new Map();                 /* name -> order pressed */
+let turn = null, turnAt = 0, seq = 0, legendAt = 0;
+const legend = document.getElementById("legend");
+function showLegend() {
+  const names = [...held.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]);
+  if (turn && performance.now() - turnAt < 1500) names.push(turn.name + " " + (turn.n > 0 ? "▶".repeat(Math.min(turn.n, 5)) : "◀".repeat(Math.min(-turn.n, 5))));
+  if (names.length) { legend.textContent = names.join("  +  "); legend.style.opacity = 1; legendAt = performance.now(); }
+}
+setInterval(() => {
+  if (!held.size && (!turn || performance.now() - turnAt > 1500) && performance.now() - legendAt > 1500) legend.style.opacity = 0;
+  if (turn && performance.now() - turnAt > 1500) { turn = null; showLegend(); }
+}, 100);
+const encTimer = [];
+function event(type, id, v) {
+  if (type === 0 || type === 1) {
+    const d = el.btn[id]; if (!d) return;
+    d.classList.toggle("on", type === 0);
+    if (type === 0) held.set(BTN[id], ++seq); else held.delete(BTN[id]);
+  } else if (type === 2) {
+    const d = el.enc[id]; if (!d) return;
+    const n = v - 64;
+    d.classList.add("on"); el.encl[id].classList.add("lit");
+    clearTimeout(encTimer[id]);
+    encTimer[id] = setTimeout(() => { d.classList.remove("on"); el.encl[id].classList.remove("lit"); }, 350);
+    if (turn && turn.id === id && performance.now() - turnAt < 1500 && Math.sign(turn.n) === Math.sign(n)) turn.n += n;
+    else turn = { id, name: ENC[id], n };
+    turnAt = performance.now();
+  } else if (type === 3 || type === 4) {
+    const d = el.key[id]; if (!d) return;
+    d.classList.toggle("on", type === 3);
+    if (type === 3) held.set("KEY " + keyName(id), ++seq); else held.delete("KEY " + keyName(id));
+  }
+  showLegend();
+}
+
+/* ---- the screen: rows of RGB565 runs ---- */
+const cv = document.getElementById("screen"), cx = cv.getContext("2d");
+const img = cx.createImageData(240, 240);
+for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+let dirty = false;
+function row(m) {
+  const y = m[5] | m[6] << 7; let x = m[7] | m[8] << 7;
+  if (y >= 240) return;
+  for (let i = 9; i + 3 < m.length && m[i] !== 0xf7; i += 4) {
+    const n = m[i], c = m[i + 1] | m[i + 2] << 7 | m[i + 3] << 14;
+    const r = (c >> 11 & 31) * 255 / 31, g = (c >> 5 & 63) * 255 / 63, b = (c & 31) * 255 / 31;
+    for (let k = 0; k < n && x < 240; k++, x++) {
+      const o = (y * 240 + x) * 4;
+      img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b;
+    }
+  }
+  dirty = true;
+}
+(function draw() { if (dirty) { cx.putImageData(img, 0, 0); dirty = false; } requestAnimationFrame(draw); })();
+
+function message(m) {
+  if (m.length < 6 || m[0] !== 0xf0 || m[1] !== 0x7d || m[2] !== 0x46 || m[3] !== 0x53) return;
+  if (m[4] === 1) row(m);
+  else if (m[4] === 2 && m.length >= 9) event(m[5], m[6], m[7]);
+}
+
+/* ---- MIDI: find the FM-1, ask for the screen about once a second ---- */
+const status = document.getElementById("status"), portsEl = document.getElementById("ports");
+const connect = document.getElementById("connect");
+let midi = null, inPort = null, outPort = null, lastData = 0, first = true;
+function pick(name) {
+  if (inPort) inPort.onmidimessage = null;
+  inPort = [...midi.inputs.values()].find(p => p.name === name) || null;
+  outPort = [...midi.outputs.values()].find(p => p.name === name) || [...midi.outputs.values()].find(p => name && p.name.includes(name.split(" ")[0])) || null;
+  if (inPort) inPort.onmidimessage = e => { lastData = performance.now(); message(e.data); };
+  first = true;
+  listPorts();
+}
+function listPorts() {
+  portsEl.textContent = "";
+  for (const p of midi.inputs.values()) {
+    const b = document.createElement("button");
+    b.textContent = p.name; if (inPort && p.id === inPort.id) b.className = "sel";
+    b.onclick = () => pick(p.name);
+    portsEl.appendChild(b);
+  }
+}
+function autoPick() {
+  if (inPort && inPort.state === "connected") return;
+  const ins = [...midi.inputs.values()];
+  const p = ins.find(p => /fm-?1|m-?vave|come/i.test(p.name)) || (ins.length === 1 ? ins[0] : null);
+  if (p) pick(p.name); else listPorts();
+}
+setInterval(() => {
+  if (!midi) return;
+  if (outPort) { try { outPort.send([0xf0, 0x7d, 0x46, 0x53, first ? 1 : 0, 0xf7]); first = false; } catch (e) {} }
+  const live = performance.now() - lastData < 3000;
+  status.textContent = !inPort ? "Choose the FM-1:" : live ? "Connected: " + inPort.name : "Waiting for " + inPort.name + "… (COME AND PLAY 1.9 or later, USB)";
+  connect.classList.toggle("hide", live && performance.now() - mouseAt > 3000);
+  document.body.classList.toggle("idle", live && performance.now() - mouseAt > 3000);
+}, 1000);
+let mouseAt = performance.now();
+addEventListener("mousemove", () => { mouseAt = performance.now(); connect.classList.remove("hide"); document.body.classList.remove("idle"); });
+addEventListener("dblclick", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+if (!navigator.requestMIDIAccess) status.textContent = "This browser has no Web MIDI: open this page in Chrome.";
+else navigator.requestMIDIAccess({ sysex: true }).then(m => {
+  midi = m;
+  m.onstatechange = () => { autoPick(); };
+  autoPick();
+}, () => { status.textContent = "MIDI refused: allow MIDI (with SysEx) for this page in Chrome, then reload."; });
+</script>
+</body>
+</html>
