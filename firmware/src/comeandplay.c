@@ -120,7 +120,7 @@ typedef struct {
 static set_t set;
 static uint8_t lfo_pg;
 /* the performance knobs (HOME, first row): played, not stored */
-enum { PF_TAPE, PF_ROLL, PF_THROW, NPF };   /* played, not kept (FILTER, TIGHT, CRUSH live in set) */
+enum { PF_TAPE, PF_ROLL, PF_THROW, PF_CRUSH, PF_TIGHT, NPF };   /* played, not kept (FILTER, TIGHT, CRUSH live in set) */
 static uint8_t perf[NPF];
 static uint32_t uk_hold;                        /* OCT- held on a MY KIT since */
 static uint8_t brk_on;                          /* ARP held: the break (only the hats and the percussion) */
@@ -371,7 +371,8 @@ static void ds_start(uint32_t lane, uint32_t line, uint32_t vel)
     uint32_t v, pick = 0, best = 0xFFFFFFFFu, score;
     int32_t tune16 = ((int32_t)set.tune[line] - (int32_t)NEUTRAL) * 2;   /* +-8 semitones, in sixteenths */
     uint32_t dsel = (uint32_t)set.dcy[line] * 8u / 128u;                 /* 0..7, 4 is the kit's own decay */
-    dsel = dsel > set.ptight * 4u / 3u ? dsel - set.ptight * 4u / 3u : 0u;   /* TIGHT: 1, 2, 4 shorter */
+    {   uint32_t t = perf[PF_TIGHT] ? 3u : set.ptight;   /* (the last A# held: TIGHT 3) */
+        dsel = dsel > t * 4u / 3u ? dsel - t * 4u / 3u : 0u; }   /* TIGHT: 1, 2, 4 shorter */
     /* One voice per instrument, as on the machines this copies: a new kick takes over from the one
      * still ringing instead of piling a second sine on top (they beat against each other, and eight
      * voices ran out). The two hats share one, so each cuts the other. Both by a short fade. */
@@ -570,8 +571,8 @@ static dist_t ln_dist[NLINE];
 static flt_t ln_flt[NLINE];
 static uint8_t ln_tail[NLINE];   /* blocks still worth filtering after a line falls silent */
 
-/* ---- TAPE: the whole output slows to a halt like a tape pulled to a stop (pitch and time together)
- * over two beats, then TAPE goes back to OFF by itself and the sound comes straight back on the beat:
+/* ---- TAPE: while the last D# is held, the whole output slows to a halt like a tape pulled to a stop
+ * (pitch and time together) over a bar, then stays silent; let go, the sound comes straight back:
  * the machine went on playing underneath, so it lands where it should. During the stop the sound is
  * read from a ring of the last 0.74 s (mono, to fit), slower and slower. */
 #define TAPE_N 32768u                       /* frames, a power of two */
@@ -604,13 +605,13 @@ static void tape(int32_t *l, int32_t *r)
     tape_w++;
     if (perf[PF_TAPE]) {
         int32_t rate, a, b, f, k, g;
-        if (!tape_on) {                                   /* two beats at the tempo now; the ring lags a */
+        if (!tape_on) {                                   /* a bar at the tempo now; the ring lags a */
             uint32_t b10 = clock_bpm10();                 /* quarter of the stop behind, so <= 4 rings */
             tape_on = 1; tape_t = 0; tape_rp = (tape_w - 1u) << 16;
-            tape_len = 52920000u / (b10 < 100u ? 100u : b10);
+            tape_len = 105840000u / (b10 < 100u ? 100u : b10);
             if (tape_len > TAPE_N * 4u - 4096u) tape_len = TAPE_N * 4u - 4096u;
         }
-        if (++tape_t >= tape_len) { perf[PF_TAPE] = 0; tape_t = tape_len; }   /* the two beats are up: back */
+        if (++tape_t >= tape_len) tape_t = tape_len;      /* the bar is up: silent until let go */
         {   uint32_t u = tape_t * 1024u / tape_len, u3 = (u * u >> 10) * u;    /* 0..1024, cubed: 0..2^20 */
             rate = (int32_t)(65536u - (u3 >> 4)); }       /* 1 down to 0, gently at first */
         tape_rp += (uint32_t)rate;
@@ -706,9 +707,9 @@ static void app_audio(int32_t *out, uint32_t n)
             lim_g += t < lim_g ? (t - lim_g) >> 3 : (t - lim_g) >> 12;
             l = mulq15(softclip(mulq15w(l, lim_g)), vol);
             r = mulq15(softclip(mulq15w(r, lim_g)), vol);
-            if (set.pcrush) {                           /* CRUSH: fewer samples, fewer bits */
+            if (set.pcrush || perf[PF_CRUSH]) {         /* CRUSH: fewer samples, fewer bits (the last C# held: 3) */
                 static const uint8_t HOLD[4] = {1, 2, 4, 7}, BITS[4] = {0, 6, 8, 10};
-                uint32_t c = set.pcrush & 3u;
+                uint32_t c = perf[PF_CRUSH] ? 3u : set.pcrush & 3u;
                 if (++cr_n >= HOLD[c]) { cr_n = 0; cr_l = l >> BITS[c] << BITS[c]; cr_r = r >> BITS[c] << BITS[c]; }
                 l = cr_l; r = cr_r;
             }
@@ -1208,7 +1209,9 @@ static const uint8_t GLO_LANE[NLANE] = {    /* the MIDI map: the same keys, the 
 };
 static uint8_t WHITE[NLANE], KEYLANE[27], KEYMUTE[27];
 #define KEY_THROW 25u                       /* the last F#: THROW while held */
-#define KEY_TAPE 22u                        /* the last D#: a TAPE stop, two beats, then back */
+#define KEY_TAPE 22u                        /* the last D#: a TAPE stop over a bar, while held */
+#define KEY_CRUSH 20u                       /* the last C#: CRUSH 3 while held */
+#define KEY_TIGHT 17u                       /* the last A#: TIGHT 3 while held */
 
 static void build_keymap(void)
 {
@@ -2066,7 +2069,10 @@ static void app_main(void)
                 for (w = NLANE - 4u; w < NLANE; w++) if (keys >> WHITE[w] & 1u) r = w - (NLANE - 4u) + 1u;
             perf[PF_ROLL] = (uint8_t)r;
             perf[PF_THROW] = (uint8_t)(!lib_typing && (keys >> KEY_THROW & 1u));
-            if (!lib_typing && (down >> KEY_TAPE & 1u) && clk_run) perf[PF_TAPE] = 1;   /* it ends by itself */
+            if (!lib_typing && (down >> KEY_TAPE & 1u) && clk_run) perf[PF_TAPE] = 1;   /* pressed while it plays, */
+            if (lib_typing || !(keys >> KEY_TAPE & 1u)) perf[PF_TAPE] = 0;             /* as long as it is held */
+            perf[PF_CRUSH] = (uint8_t)(!lib_typing && (keys >> KEY_CRUSH & 1u));
+            perf[PF_TIGHT] = (uint8_t)(!lib_typing && (keys >> KEY_TIGHT & 1u));
         }
 
         if (lib_typing) {                   /* the keyboard writes; it plays nothing and picks nothing */
@@ -2457,7 +2463,8 @@ static void app_main(void)
             else if (KEYMUTE[k] < NLINE) fm1_led_key(KEY_LED(k), !(set.mute >> KEYMUTE[k] & 1u));
             else if (k == KEY_THROW) fm1_led_key(KEY_LED(k), keys >> k & 1u);
             else if (k == KEY_TAPE) fm1_led_key(KEY_LED(k), perf[PF_TAPE] != 0);
-            {   int glow = page != PG_SNAP && (KEYLANE[k] < NPICK || k == KEY_THROW || k == KEY_TAPE
+            else if (k == KEY_CRUSH || k == KEY_TIGHT) fm1_led_key(KEY_LED(k), keys >> k & 1u);
+            {   int glow = page != PG_SNAP && (KEYLANE[k] < NPICK || k == KEY_THROW || k == KEY_TAPE || k == KEY_CRUSH || k == KEY_TIGHT
                            || (page == PG_HOME && KEYLANE[k] >= NLANE - 4u && KEYLANE[k] < NLANE));
                 fm1_led_key_glow(KEY_LED(k), glow); }
         }

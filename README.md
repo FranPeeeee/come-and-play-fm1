@@ -18,7 +18,8 @@ knobs and keys rather than programming steps.
 - **Four LFOs** and three automation lanes recorded from the knobs.
 - **16 snapshots** (changed on the bar line) and a library of 24 named projects, each with its 16 snapshots.
 - **Live:** a low-pass filter, TIGHT and CRUSH on the HOME knobs; ROLL (1/4 to 1/32) on the last four white keys;
-  TAPE stop on the last D#; THROW (delay and reverb) on the last F#; ARP gives a fill (tap) or a break (hold).
+  held on the last octave's black keys: TIGHT 3 (A#), CRUSH 3 (C#), TAPE stop over a bar (D#), THROW (F#, delay and
+  reverb); ARP gives a fill (tap) or a break (hold).
 - **Top encoders:** PRESETS picks the kit, ALGORITHM the style, SELECT how wild it plays.
 - **Record** hits from the keys, quantised to 1/16.
 - MIDI in and out (USB and TRS), MIDI clock sync, a per-instrument MIDI map, USB audio, FM-1 Mirror, backup.
