@@ -99,6 +99,43 @@ static void mirror_input(uint32_t pressed, uint32_t released, uint32_t keys)
     }
     for (i = 0; i < 32u; i++) if (d >> i & 1u) mirror_event(keys >> i & 1u ? 3u : 4u, i, 0);
 }
+/* the LEDs, as the viewer draws them: F0 7D 'F' 'S' 03 then one byte per id 0..40 (0 off, 1 glow, 2 lit), sent when
+ * they change (at most every 30 ms) and for a new viewer */
+#define MLED_N 41u                              /* ids: buttons 0..13, keys 14..40 */
+static uint8_t mled_sent[MLED_N], mled_all;
+static uint32_t mled_at;
+#ifndef DINGHY_HOST
+static void mled_read(uint8_t *st)
+{
+    uint32_t p, r;
+    for (p = 0; p < FM1_NCOL; p++)
+        for (r = 1; r < 5u; r++) {
+            int id = FM1_KEYMAP[r][p];
+            if (id >= 0 && id < (int)MLED_N)
+                st[id] = (uint8_t)(fm1_led[p] >> r & 1u ? 2u : (fm1_led_dim[p] | fm1_led_bg[p]) >> r & 1u ? 1u : 0u);
+        }
+}
+#else
+static void mled_read(uint8_t *st)
+{
+    uint32_t i;
+    for (i = 0; i < MLED_N; i++) st[i] = (uint8_t)(host_leds >> i & 1u ? 2u : host_glow >> i & 1u ? 1u : 0u);
+}
+#endif
+static void mirror_leds(void)
+{
+    uint8_t m[6 + MLED_N];
+    uint32_t p, ch = mled_all;
+    if (!sm_on() || fm1_ms - mled_at < 30u) return;
+    for (p = 0; p < sizeof m; p++) m[p] = 0;
+    mled_read(m + 5);
+    for (p = 0; p < MLED_N; p++) if (m[5 + p] != mled_sent[p]) ch = 1;
+    if (!ch) return;
+    m[0] = 0xF0; m[1] = 0x7D; m[2] = 'F'; m[3] = 'S'; m[4] = 3; m[5 + MLED_N] = 0xF7;
+    if (mr_send(m, sizeof m)) return;           /* busy: the next pass */
+    for (p = 0; p < MLED_N; p++) mled_sent[p] = m[5 + p];
+    mled_all = 0; mled_at = fm1_ms;
+}
 static int32_t enc_take(uint32_t id)
 {
     int32_t e = link_enc_take(id);
@@ -120,8 +157,9 @@ static int mirror_poll(void)
     }
     sm_poll(fm1_ms, mr_send);
     mirror_events_send();
+    mirror_leds();
     if (sm_take_full_request() || (mr_lost && sm_on())) {
-        mr_lost = 0;
+        mr_lost = 0; mled_all = 1;
         return 1;
     }
     return 0;
