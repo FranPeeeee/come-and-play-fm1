@@ -26,6 +26,8 @@ knobs and keys rather than programming steps.
 - **Viewer** (`tools/viewer/come-and-play-viewer.html`, Chrome): the screen live, with the buttons, encoders and keys
   lighting as they are used, for videos. Double-click: full screen.
 
+The full manual: [MANUAL.md](MANUAL.md).
+
 ## Pages
 
 | Button | Page |
@@ -49,7 +51,8 @@ As Dinghy, on which it is based: the JieLi toolchain and three files of the JieL
 (`tools/get_toolchain.sh`, then `AC79_SDK=<sdk checkout> ./build.sh --release X.Y`). `tests/run_host.sh` runs the
 firmware on a computer, with screenshots and audio.
 
-The sample kits are made from the WAV files in `samples/` by `tools/gen_sample_kits.py`.
+The sample kits are made from the WAV files in `samples/` (one folder per kit, `Fran P 1` to `Fran P 8`) by
+`tools/gen_sample_kits.py`.
 
 ## Credits
 

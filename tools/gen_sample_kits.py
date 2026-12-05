@@ -50,38 +50,38 @@ NSND = 10                                           # sounds a kit may hold
 # name, style, fallback FM1 kit (index in DS_KITS), folder, {sound: file}. A sound is one of ROLES, or
 # a lane's own name (shaker, clave, cowbell, rim...): that lane then plays it as it is.
 KITS = [
-    ("FRAN P 1", "CLASSIC", 3, "707", {
+    ("FRAN P 1", "CLASSIC", 3, "Fran P 1", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hihatclosed.wav",
         "ohat": "hihatopen.wav", "tom": "tom.wav", "perc": "perc.wav",
     }),
-    ("FRAN P 2", "SYNTHWAVE", 24, "synthwave", {
+    ("FRAN P 2", "SYNTHWAVE", 24, "Fran P 2", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hihatclosed.wav",
         "ohat": "hihatopen.wav", "tom": "tom.wav", "shaker": "shaker.wav", "clave": "clave.wav",
         "cowbell": "tambourine.wav",
     }),
-    ("FRAN P 3", "ANALOG", 0, "tanzbar", {
+    ("FRAN P 3", "ANALOG", 0, "Fran P 3", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
         "ohat": "hhopen.wav", "tom": "tom.wav", "rim": "rimshot.wav", "cowbell": "cowbell.wav",
         "clave": "clave.wav",
     }),
-    ("FRAN P 4", "ACOUSTIC", 31, "acoustic", {
+    ("FRAN P 4", "ACOUSTIC", 31, "Fran P 4", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
         "ohat": "hhopen.wav", "tom": "tom.wav", "shaker": "perc1.wav", "cowbell": "perc2.wav",
     }),
-    ("FRAN P 5", "MIXED", 0, "fran_1", {
+    ("FRAN P 5", "MIXED", 0, "Fran P 5", {
         "kick": "kick1.wav", "kick2": "kick2.wav", "snare": "snare.wav", "clap": "clap.wav",
         "hat": "hhclosed.wav", "ohat": "hhopen.wav", "tom": "tom.wav", "conga": "perc1.wav",
         "cowbell": "perc2.wav",
     }),
-    ("FRAN P 6", "MIXED", 1, "fran_2", {
+    ("FRAN P 6", "MIXED", 1, "Fran P 6", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
         "ohat": "hhopen.wav", "tom": "tom.wav", "clave": "perc1.wav", "shaker": "perc2.wav",
     }),
-    ("FRAN P 7", "SYNTHETIC", 14, "synthetic", {
+    ("FRAN P 7", "SYNTHETIC", 14, "Fran P 7", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
         "ohat": "hhopen.wav", "tom": "tom.wav", "shaker": "perc1.wav", "cowbell": "perc2.wav",
     }),
-    ("FRAN P 8", "DIGITAL", 27, "fran_p_8", {
+    ("FRAN P 8", "DIGITAL", 27, "Fran P 8", {
         "kick": "kick.wav", "snare": "snare.wav", "clap": "clap.wav", "hat": "hhclosed.wav",
         "ohat": "hhopen.wav", "tom": "tom.wav", "conga": "perc1.wav", "clave": "perc2.wav",
     }),
