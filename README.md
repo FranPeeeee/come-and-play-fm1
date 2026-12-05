@@ -6,7 +6,13 @@ COME AND PLAY writes the beat for you. Pick a style, set how busy it is, and it 
 clap, hats, toms, percussion) that change from bar to bar the way a drummer would. You steer it with a handful of
 knobs and keys rather than programming steps.
 
-<p align="center"><img src="assets/screen.png" width="240" alt="COME AND PLAY's HOME page: six lines of steps and the performance knobs"></p>
+<p align="center">
+<img src="assets/screens/home.jpg" width="180" alt="HOME">
+<img src="assets/screens/snap.jpg" width="180" alt="Snapshots">
+<img src="assets/screens/fx.jpg" width="180" alt="FX">
+<img src="assets/screens/lfo.jpg" width="180" alt="LFO">
+<img src="assets/screens/midi-map.jpg" width="180" alt="MIDI map">
+</p>
 
 ## What it does
 
@@ -27,14 +33,6 @@ knobs and keys rather than programming steps.
   lighting as they are used, for videos. Double-click: full screen.
 
 The full manual: [MANUAL.md](MANUAL.md).
-
-<p align="center">
-<img src="assets/screens/home.jpg" width="180" alt="HOME">
-<img src="assets/screens/snap.jpg" width="180" alt="Snapshots">
-<img src="assets/screens/fx.jpg" width="180" alt="FX">
-<img src="assets/screens/lfo.jpg" width="180" alt="LFO">
-<img src="assets/screens/midi-map.jpg" width="180" alt="MIDI map">
-</p>
 
 ## Pages
 
