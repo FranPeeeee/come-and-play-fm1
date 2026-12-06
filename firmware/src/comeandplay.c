@@ -1911,8 +1911,15 @@ static void draw_knob_row(uint32_t row, int32_t y, int lit)
             uint32_t a; uint16_t bar = C_ACC;
             for (a = 0; a < NAUTO; a++) if (set.au_t[a] == off) bar = C_HOME;   /* driven by a lane */
             if (lfo_on(c)) bar = LFO_COL[(lfo_on(c) - 1u) % NLFO];              /* or by a wave, in its colour */
+            uint16_t bc = lit ? bar : line_dim(1u, 4u, 10u);
             cv_rect(x, 20, 52, 7, RGB(38, 38, 38));
-            cv_rect(x, 20, (int32_t)(*c) * 52 / (int32_t)n.hi, 7, lit ? bar : line_dim(1u, 4u, 10u));
+            if (lfo_field(n.base) == 4u) {                   /* DEPTH: from the middle, left or right */
+                int32_t d = ((int32_t)*c - 63) * 26 / 63;
+                if (d > 0) cv_rect(x + 26, 20, d, 7, bc);
+                else if (d < 0) cv_rect(x + 26 + d, 20, -d, 7, bc);
+            } else if (lfo_field(n.base) == 0u)             /* DEST: OFF on the left */
+                cv_rect(x, 20, (int32_t)((*c + 1u) % (n.hi + 1u)) * 52 / (int32_t)n.hi, 7, bc);
+            else cv_rect(x, 20, (int32_t)(*c) * 52 / (int32_t)n.hi, 7, bc);
         }
         if (n.base == &set.pflt) { if (*c >= 9u) put(s, "OFF"); else put_u(put(s, "LP "), 9u - *c); }
         else if (n.base == &set.ptight || n.base == &set.pcrush) { if (*c) put_u(s, *c); else put(s, "OFF"); }
@@ -2355,6 +2362,10 @@ static void app_main(void)
                 *c = set.lf[w].base;
             } else if (c == &set.kit) {
                 kit_step(e);
+            } else if (lfo_field(c) == 0u) {    /* DEST: OFF first, then the destinations (OFF is kept as the last value) */
+                int32_t m = (int32_t)n.hi + 1, v = ((int32_t)*c + 1) % m;
+                v = clamp(v + e, 0, m - 1);
+                *c = (uint8_t)((v + m - 1) % m);
             } else {
                 *c = (uint8_t)clamp((int32_t)*c + (int32_t)n.step * e, n.lo, n.hi);
             }
