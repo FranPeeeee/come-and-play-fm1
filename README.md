@@ -18,7 +18,7 @@ knobs and keys rather than programming steps.
 
 - **Six styles:** house, rock, funk, afro-cuban, breakbeat, hip-hop. Complexity, wildness, variation and fills shape
   what the generator writes; RANDOM and SUPER RANDOM draw new beats, EDIT undoes them.
-- **Sounds:** 32 synthesised kits (the drum engine of SLOOP) and 8 sample kits (FRAN P 1 to 8). RANDOM KIT (OCT+ on
+- **Sounds:** 32 synthesised kits (the drum engine of SLOOP) and 9 sample kits (FRAN P 1 to 9). RANDOM KIT (OCT+ on
   the KIT page) gives each instrument a kit of the same family; SAVE keeps the draw as one of 8 MY KITS. Per instrument:
   level, tune, decay, filter, drive, sound variant, speed (÷2, ×1, ×2), chorus, delay and reverb sends.
 - **Four LFOs** and three automation lanes recorded from the knobs.
@@ -55,7 +55,7 @@ As Dinghy, on which it is based: the JieLi toolchain and three files of the JieL
 (`tools/get_toolchain.sh`, then `AC79_SDK=<sdk checkout> ./build.sh --release X.Y`). `tests/run_host.sh` runs the
 firmware on a computer, with screenshots and audio.
 
-The sample kits are made from the WAV files in `samples/` (one folder per kit, `Fran P 1` to `Fran P 8`) by
+The sample kits are made from the WAV files in `samples/` (one folder per kit, `Fran P 1` to `Fran P 9`) by
 `tools/gen_sample_kits.py`.
 
 ## Credits

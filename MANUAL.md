@@ -167,7 +167,7 @@ HAT, RIDE, SHAKER · TOM: STYLE, TOMS, CONGA · PERC: STYLE, CLAVE, COWBEL, SHAK
 
 The list of kits, in three families:
 
-- **FRAN P KITS** – 8 sample kits (FRAN P 1 to 8).
+- **FRAN P KITS** – 9 sample kits (FRAN P 1 to 9).
 - **MY KITS** – up to 8 random kits you kept (shown only when there is one).
 - **FM1 KITS** – 32 synthesised kits.
 

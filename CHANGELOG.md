@@ -2,6 +2,15 @@
 
 COME AND PLAY releases. Identity: FM-1_95Y for release X.Y.
 
+## 2.5
+
+- FRAN P 9 (BLIPS), a ninth sample kit.
+- RANDOM KIT (OCT+ on the kit page) and 8 MY KITS to keep a draw.
+- Live keys held on the last octave: TIGHT 3, CRUSH 3, TAPE over a bar, THROW.
+- LFO: DEPTH shown from the middle, DEST with OFF on the left.
+- The FM-1 shows as "FM-1" on the computer; screen, keys and LEDs sent to a viewer page.
+- Splash: the title fades to black.
+
 ## 1.0
 
 First public release.
