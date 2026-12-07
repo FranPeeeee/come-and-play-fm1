@@ -6,7 +6,7 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'V*']
   workflow_dispatch:
 
 jobs:
@@ -45,7 +45,7 @@ jobs:
       - name: Release packages (tags only)
         if: github.ref_type == 'tag'
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${GITHUB_REF_NAME#[vV]}"
           sh build.sh --release "$V"
           ls -l build/comeandplay-"$V"*.fwsc
           (cd build && sha256sum comeandplay-"$V"*.fwsc > SHA256SUMS)
