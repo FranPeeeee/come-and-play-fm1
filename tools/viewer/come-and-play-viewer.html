@@ -139,40 +139,112 @@ const BTN = ["OCT-", "OCT+", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "
 const ENC = ["SELECT", "ALGORITHM", "KNOB1", "KNOB2", "KNOB3", "KNOB4", "PRESETS"];
 const NOTE = ["F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#", "E"];
 const keyName = k => NOTE[k % 12] + (3 + Math.floor((k + 5) / 12));
-const held = new Map();
-let turn = null, turnAt = 0, seq = 0, legendAt = 0;
+const held = new Map();                 /* the buttons and keys held, in the order pressed */
 const legend = document.getElementById("legend");
-function showLegend() {
-  const names = [...held.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]);
-  if (turn && performance.now() - turnAt < 1500)
-    names.push(turn.name + " " + (turn.n > 0 ? "▶".repeat(Math.min(turn.n, 5)) : "◀".repeat(Math.min(-turn.n, 5))));
-  if (names.length) { legend.textContent = names.join("  +  "); legend.style.opacity = 1; legendAt = performance.now(); }
-}
-setInterval(() => {
-  if (turn && performance.now() - turnAt > 1500) { turn = null; showLegend(); }
-  if (!held.size && !turn && performance.now() - legendAt > 1500) legend.style.opacity = 0;
-}, 100);
 const encTimer = [];
-function event(type, id, v) {
-  if (type === 0 || type === 1) {
-    const g = el.btn[id]; if (!g) return;
-    g.classList.toggle("on", type === 0);
-    if (type === 0) held.set(BTN[id], ++seq); else held.delete(BTN[id]);
-  } else if (type === 2) {
-    const g = el.enc[id]; if (!g) return;
-    const n = v - 64;
-    g.classList.add("on"); el.encTag[id].classList.add("lit");
-    clearTimeout(encTimer[id]);
-    encTimer[id] = setTimeout(() => { g.classList.remove("on"); el.encTag[id].classList.remove("lit"); }, 350);
-    if (turn && turn.id === id && performance.now() - turnAt < 1500 && Math.sign(turn.n) === Math.sign(n)) turn.n += n;
-    else turn = { id, name: ENC[id], n };
-    turnAt = performance.now();
-  } else if (type === 3 || type === 4) {
-    const g = el.key[id]; if (!g) return;
-    g.classList.toggle("on", type === 3);
-    if (type === 3) held.set("KEY " + keyName(id), ++seq); else held.delete("KEY " + keyName(id));
+let seq = 0, pageId = 0, selLine = 0, lfoPg = 0;
+
+/* where the firmware is, so the legend can say what each control does there */
+const PAGE = ["HOME", "INSTRUMENT", "FX", "LFO", "SNAPSHOTS", "LIBRARY", "MIDI MAP", "SYNC", "KIT", "TEMPO"];
+const LINE = ["KICK", "SNARE", "CLAP", "HAT", "TOM", "PERC"];
+const PLAYED = ["OPEN HAT", "TOM HI", "CRASH", "RIDE", "RIM", "COWBELL", "CLAVE", "SHAKER", "CONGA", "KICK 2"];
+const ROLL = ["ROLL 1/4", "ROLL 1/8", "ROLL 1/16", "ROLL 1/32"];
+const KNOBS = {
+  0: [["FILTER", "TIGHT", "CRUSH", "COMPLEXITY"], ["FEEL", "DYNAMICS", "FILL EVERY", "AUTO RANDOM"]],
+  1: [["NOTES", "VARIATION", "LEVEL", "SOUND"], ["SPEED", "TUNE", "DECAY", "FILTER"],
+      ["DRIVE", "CHORUS SEND", "DELAY SEND", "REVERB SEND"]],
+  2: [["DELAY TIME", "DELAY FEEDBACK", "DELAY TONE", "DELAY LEVEL"],
+      ["REVERB SIZE", "REVERB DAMP", "CHORUS DEPTH", "CHORUS RATE"]],
+  3: [["DESTINATION", "WAVE", "RATE", "DEPTH"], ["DESTINATION", "WAVE", "RATE", "DEPTH"]],
+  5: [["PROJECT"]], 6: [["MIDI NOTE"]], 7: [["CLOCK", "MIDI CHANNEL"]], 8: [["KIT"]], 9: [["TEMPO"]],
+};
+/* the upper keys by their printed name, and what they do; the lower ones are numbered 1 to 16 */
+const UPPER = { 1: ["OP1", "MUTE KICK"], 3: ["OP2", "MUTE SNARE"], 5: ["OP3", "MUTE CLAP"], 8: ["OP4", "MUTE HAT"],
+                10: ["OP5", "MUTE TOM"], 13: ["OP6", "MUTE PERC"], 15: ["PIT", "NOT USED"],
+                17: ["GLO KEY", "TIGHT 3"], 20: ["MONO", "CRUSH 3"], 22: ["POLY", "TAPE STOP"],
+                25: ["LAST KEY", "THROW"] };
+const LOWER = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
+
+const pageName = () => pageId === 1 ? LINE[selLine] || "INSTRUMENT"
+                     : pageId === 3 ? "LFO " + (lfoPg * 2 + 1) + "/" + (lfoPg * 2 + 2)
+                     : PAGE[pageId] || "";
+function knobRow() {
+  const rows = KNOBS[pageId] || [[]];
+  if (held.has("OCT-") && rows.length > 1) return 1;
+  if (pageId === 1 && held.has("OCT+") && rows.length > 2) return 2;
+  return 0;
+}
+function nameOf (kind, id) {
+  if (kind === "btn") return BTN[id];
+  if (kind === "enc") return ENC[id];
+  return UPPER[id] ? UPPER[id][0] : "KEY " + (LOWER.indexOf(id) + 1);
+}
+function meaning (kind, id) {
+  if (kind === "enc") {
+    if (id === 1) return "STYLE";
+    if (id === 6) return "KIT";
+    if (id === 0) return pageId === 9 ? "TEMPO" : pageId === 8 ? "KIT" : pageId === 5 ? "PROJECT" : "WILD";
+    const n = ((KNOBS[pageId] || [[]])[knobRow()] || [])[id - 2];
+    return ! n ? "" : pageId === 3 ? "LFO " + (lfoPg * 2 + knobRow() + 1) + " " + n : n;
   }
-  showLegend();
+  if (kind === "btn")
+    switch (id) {
+      case 0: return pageId === 8 ? "BACK TO THE LIST (held on a MY KIT: ERASE)"
+                   : pageId === 5 ? "SAVE HERE (held: ERASE)"
+                   : pageId === 4 ? "WITH A KEY: CLEAR THAT SNAPSHOT"
+                   : (KNOBS[pageId] || [[]]).length > 1 ? "2ND ROW OF KNOBS" : "";
+      case 1: return pageId === 8 ? "RANDOM KIT" : pageId === 5 ? "LOAD (held: RENAME)"
+                   : pageId === 9 ? "TAP TEMPO" : pageId === 7 ? "FACTORY RESET (twice)"
+                   : pageId === 1 ? "3RD ROW OF KNOBS" : "";
+      case 2: return "FX PAGE";
+      case 3: return "KIT PAGE";
+      case 4: return "NOT USED";
+      case 5: return "LFO PAGE (again: LFO 3 AND 4)";
+      case 6: return "UNDO (held: REDO)";
+      case 7: return "TEMPO PAGE (again: SYNC, then MIDI MAP)";
+      case 8: return "HOME PAGE";
+      case 9: return pageId === 8 ? "KEEP THE RANDOM KIT AS A MY KIT" : "SNAPSHOTS (again: THE LIBRARY)";
+      case 10: return "FILL (held: BREAK)";
+      case 11: return held.has("OCT+") ? "SUPER RANDOM" : "RANDOM BEAT (held: RESET BEAT)";
+      case 12: return "PLAY / STOP";
+      case 13: return "RECORD (held: TAKE UNDONE)";
+      default: return "";
+    }
+  if (UPPER[id]) return UPPER[id][1];
+  const n = LOWER.indexOf(id) + 1;                 /* a lower key, 1 to 16 */
+  if (n < 1) return "";
+  if (pageId === 4) return "SNAPSHOT " + n + " (held: SAVE)";
+  if (pageId === 5) return "TYPE A NAME";
+  if (pageId === 6) return "PICK AN INSTRUMENT";
+  if (pageId === 0 && n >= 13) return ROLL[n - 13];
+  if (n <= 6) return LINE[n - 1] + " PAGE";
+  return "PLAY " + PLAYED[n - 7];
+}
+/* the legend stays on screen until the next thing is done */
+function act (kind, id, extra) {
+  const me = nameOf (kind, id);
+  const mods = [...held.entries()].sort((a, b) => a[1] - b[1]).map (e => e[0]).filter (n => n !== me);
+  const what = meaning (kind, id);
+  legend.textContent = pageName() + ":   " + [...mods, me + (extra || "")].join("  +  ") + (what ? "   =   " + what : "");
+  legend.style.opacity = 1;
+}
+function event (type, id, v) {
+  if (type === 0 || type === 1) {
+    const g = el.btn[id]; if (! g) return;
+    g.classList.toggle ("on", type === 0);
+    if (type === 0) { held.set (BTN[id], ++seq); act ("btn", id); } else held.delete (BTN[id]);
+  } else if (type === 2) {
+    const g = el.enc[id]; if (! g) return;
+    g.classList.add ("on"); el.encTag[id].classList.add ("lit");
+    clearTimeout (encTimer[id]);
+    encTimer[id] = setTimeout (() => { g.classList.remove ("on"); el.encTag[id].classList.remove ("lit"); }, 350);
+    act ("enc", id, "  " + (v - 64 > 0 ? "\u25b6" : "\u25c0"));
+  } else if (type === 3 || type === 4) {
+    const g = el.key[id]; if (! g) return;
+    g.classList.toggle ("on", type === 3);
+    const nm = nameOf ("key", id);
+    if (type === 3) { held.set (nm, ++seq); act ("key", id); } else held.delete (nm);
+  }
 }
 function leds(m) {                      /* ids 0..13 the buttons, 14..40 the keys: 0 off, 1 glow, 2 lit */
   for (let id = 0; id < 41 && 5 + id < m.length - 1; id++) {
@@ -206,6 +278,7 @@ function message(m) {
   if (m[4] === 1) row(m);
   else if (m[4] === 2 && m.length >= 9) event(m[5], m[6], m[7]);
   else if (m[4] === 3) { leds(m); ledAt = performance.now(); }
+  else if (m[4] === 4 && m.length >= 9) { pageId = m[5]; selLine = m[6]; lfoPg = m[7]; }
 }
 
 /* ---- MIDI: find the FM-1, ask for the screen about once a second ---- */
@@ -241,8 +314,8 @@ setInterval(() => {
   if (outPort) { try { outPort.send([0xf0, 0x7d, 0x46, 0x53, first ? 1 : 0, 0xf7]); first = false; } catch (e) {} }
   const live = performance.now() - lastData < 3000, still = performance.now() - mouseAt > 3000;
   status.textContent = !inPort ? "Choose the FM-1:" : live ? "Connected: " + inPort.name +
-                       (performance.now() - ledAt < 3000 ? "" : "  (no LEDs: COME AND PLAY 2.1 or later)")
-                     : "Waiting for " + inPort.name + "… (COME AND PLAY 2.1 or later, USB)";
+                       (performance.now() - ledAt < 3000 ? "" : "  (no LEDs: COME AND PLAY 2.7 or later)")
+                     : "Waiting for " + inPort.name + "… (COME AND PLAY 2.7 or later, USB)";
   connect.classList.toggle("hide", live && still);
   document.body.classList.toggle("idle", live && still);
 }, 1000);

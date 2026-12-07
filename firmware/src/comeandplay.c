@@ -2061,6 +2061,7 @@ static void app_main(void)
 
     for (;;) {
         uint32_t keys, down, b, rel, sg;
+        mirror_state(page, sel_line, lfo_pg);
         if (mirror_poll()) top_drawn = grid_drawn = knobs_drawn = name_drawn = status_drawn = ~0u;
         if (backup_poll()) { platform_poll(); continue; }
         platform_poll();

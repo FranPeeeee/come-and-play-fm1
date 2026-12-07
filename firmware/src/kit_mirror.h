@@ -122,6 +122,20 @@ static void mled_read(uint8_t *st)
     for (i = 0; i < MLED_N; i++) st[i] = (uint8_t)(host_leds >> i & 1u ? 2u : host_glow >> i & 1u ? 1u : 0u);
 }
 #endif
+/* where the firmware is, so a viewer can say what each control does: F0 7D 'F' 'S' 04 page sel lfo F7,
+ * sent when it changes and for a new viewer */
+static uint8_t mst_sent[3], mst_all = 1;
+static void mirror_state(uint32_t pg, uint32_t ln, uint32_t lf)
+{
+    uint8_t m[9];
+    if (!sm_on()) return;
+    if (!mst_all && mst_sent[0] == (uint8_t)pg && mst_sent[1] == (uint8_t)ln && mst_sent[2] == (uint8_t)lf) return;
+    m[0] = 0xF0; m[1] = 0x7D; m[2] = 'F'; m[3] = 'S'; m[4] = 4;
+    m[5] = (uint8_t)(pg & 127u); m[6] = (uint8_t)(ln & 127u); m[7] = (uint8_t)(lf & 127u); m[8] = 0xF7;
+    if (mr_send(m, 9)) return;                  /* busy: the next pass */
+    mst_sent[0] = m[5]; mst_sent[1] = m[6]; mst_sent[2] = m[7]; mst_all = 0;
+}
+
 static void mirror_leds(void)
 {
     uint8_t m[6 + MLED_N];
@@ -160,7 +174,7 @@ static int mirror_poll(void)
     mirror_events_send();
     mirror_leds();
     if (sm_take_full_request() || (mr_lost && sm_on())) {
-        mr_lost = 0; mled_all = 1;
+        mr_lost = 0; mled_all = 1; mst_all = 1;
         return 1;
     }
     return 0;

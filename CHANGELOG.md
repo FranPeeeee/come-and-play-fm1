@@ -2,6 +2,10 @@
 
 COME AND PLAY releases. Identity: FM-1_950X0Y for release X.Y.
 
+## 2.7
+
+- The viewer says what each control does, on the page the FM-1 is on, and the caption stays until the next move.
+
 ## 2.5
 
 - FRAN P 9 (BLIPS), a ninth sample kit.
