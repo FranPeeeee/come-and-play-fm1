@@ -1,6 +1,6 @@
 # Changelog
 
-COME AND PLAY releases. Identity: FM-1_95Y for release X.Y.
+COME AND PLAY releases. Identity: FM-1_950X0Y for release X.Y.
 
 ## 2.5
 
